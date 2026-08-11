@@ -1,10 +1,13 @@
 require("dotenv").config();
-const express = require("express");
 
+const express = require("express");
+const swaggerUi = require("swagger-ui-express");
+const swaggerSpec = require("./swagger");
 
 const app = express();
 
 app.use(express.json());
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 const authRoutes = require("./routes/auth.routes");
 app.use("/auth", authRoutes);
 
@@ -13,6 +16,7 @@ app.get("/health",(req,res)=>{
         status:"Server is running"
     });
 });
+
 
 
 const usersRoutes = require("./routes/users");

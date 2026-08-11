@@ -6,12 +6,7 @@ const authMiddleware = (req, res, next) => {
 
     try {
 
-
-        // أخذ الـ token من الهيدر
-
         const authHeader = req.headers.authorization;
-
-
 
         if(!authHeader){
 

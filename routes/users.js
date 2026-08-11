@@ -3,26 +3,71 @@ const express = require("express");
 const router = express.Router();
 
 const userSchema = require("../validation/user.validation");
-const { PrismaClient } = require('../generated/prisma');
-const { PrismaPg } = require('@prisma/adapter-pg');
 
-
-const adapter = new PrismaPg({
-    connectionString: process.env.DATABASE_URL
-});
-
-
-const prisma = new PrismaClient({
-    adapter
-});
 const bcrypt = require("bcrypt");
 
 const authMiddleware = require("../middleware/auth.middleware");
 
 const allowRoles = require("../middleware/role.middleware");
 
+const prisma = require("../lib/prisma");
 
 // GET ALL USERS
+/**
+ * @swagger
+ * /users:
+ *   get:
+ *     summary: Get all users
+ *     description: Get all users with pagination, search, and role filtering
+ *     tags:
+ *       - Users
+ *
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           example: 1
+ *         description: Page number
+ *
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           example: 10
+ *         description: Number of users per page
+ *
+ *       - in: query
+ *         name: search
+ *         schema:
+ *           type: string
+ *           example: dana
+ *         description: Search users by name or email
+ *
+ *       - in: query
+ *         name: role
+ *         schema:
+ *           type: string
+ *           enum:
+ *             - ADMIN
+ *             - SUPERVISOR
+ *             - INTERN
+ *           example: INTERN
+ *         description: Filter users by role
+ *
+ *     responses:
+ *       200:
+ *         description: Users retrieved successfully
+ *
+ *       401:
+ *         description: Unauthorized
+ *
+ *       403:
+ *         description: Forbidden - Admin access required
+ *
+ *       500:
+ *         description: Server error
+ */
 router.get("/", authMiddleware,
 allowRoles("ADMIN"), async (req, res) => {
 
@@ -58,37 +103,34 @@ const users = await prisma.users.findMany({
     take: limit,
 
 
-    where: {
+ where: {
 
-    AND:[
+   AND: [
 
-        name ? {
-
-            name:{
-                contains:name,
-                mode:"insensitive"
+        search
+            ? {
+                OR: [
+                    {
+                        name: {
+                            contains: search,
+                            mode: "insensitive"
+                        }
+                    },
+                    {
+                        email: {
+                            contains: search,
+                            mode: "insensitive"
+                        }
+                    }
+                ]
             }
+            : {},
 
-        } : {},
-
-
-
-        email ? {
-
-            email:{
-                contains:email,
-                mode:"insensitive"
+        role
+            ? {
+                role: role
             }
-
-        } : {},
-
-
-
-        role ? {
-
-            role:role
-
-        } : {}
+            : {}
 
     ]
 
@@ -123,9 +165,10 @@ const users = await prisma.users.findMany({
 
 });
 
+
 // CREATE USER
 router.post("/", authMiddleware,
-    allowRoles("ADMIN"), async (req, res) => {
+allowRoles("ADMIN"), async (req, res) => {
 
     try {
 
@@ -135,16 +178,15 @@ router.post("/", authMiddleware,
 
         // 2- check email exists
         const existingUser = await prisma.users.findUnique({
-            where:{
-                email:data.email
+            where: {
+                email: data.email
             }
         });
 
-
-        if(existingUser){
+        if (existingUser) {
 
             return res.status(400).json({
-                message:"Email already exists"
+                message: "Email already exists"
             });
 
         }
@@ -160,32 +202,83 @@ router.post("/", authMiddleware,
         // 4- create user
         const user = await prisma.users.create({
 
-            data:{
-                name:data.name,
-                email:data.email,
-                password:hashedPassword,
-                role:data.role
+            data: {
+                name: data.name,
+                email: data.email,
+                password: hashedPassword,
+                role: data.role
             }
 
         });
 
 
+        // 5- create role-specific record
+
+        if (data.role === "ADMIN") {
+
+            await prisma.admins.create({
+
+                data: {
+                    id: user.id,
+                    experience_years: 0
+                }
+
+            });
+
+        }
+
+
+        if (data.role === "SUPERVISOR") {
+
+            await prisma.supervisors.create({
+
+                data: {
+                    id: user.id,
+                    company: "Not specified"
+                }
+
+            });
+
+        }
+
+
+        if (data.role === "INTERN") {
+
+            await prisma.interns.create({
+
+                data: {
+                    id: user.id,
+                    university: "Not specified",
+                    major: "Not specified",
+                    attendance_ratio: 0
+                }
+
+            });
+
+        }
+
+
+        // 6- response
         res.json({
-            message:"User created successfully",
+
+            message: "User created successfully",
+
             user
+
         });
 
 
-    } catch(error){
+    } catch (error) {
 
         res.status(400).json({
-            error:error.message
+
+            error: error.message
+
         });
 
     }
 
 });
-
 
 // GET USER BY ID
 router.get("/:id", authMiddleware,

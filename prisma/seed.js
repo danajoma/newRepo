@@ -2,19 +2,39 @@ require("dotenv").config();
 
 const { PrismaClient } = require("../generated/prisma");
 const { PrismaPg } = require("@prisma/adapter-pg");
+const bcrypt = require("bcrypt");
+
+// ===========================================
+// DATABASE CONNECTION
+// ===========================================
+
+const databaseUrl =
+    process.env.NODE_ENV === "test"
+        ? process.env.TEST_DATABASE_URL
+        : process.env.DATABASE_URL;
 
 const adapter = new PrismaPg({
-    connectionString: process.env.DATABASE_URL
+    connectionString: databaseUrl
 });
 
-const prisma = new PrismaClient({ adapter });
+const prisma = new PrismaClient({
+    adapter
+});
+
+
+// ===========================================
+// MAIN SEED
+// ===========================================
 
 async function main() {
 
     console.log("Starting seed process...");
 
+    const hashedPassword = await bcrypt.hash("Test@123", 10);
+
+
     // ===========================================
-    // ADMIN USER
+    // ADMIN
     // ===========================================
 
     const adminUser = await prisma.users.upsert({
@@ -23,12 +43,15 @@ async function main() {
             email: "admin@test.com"
         },
 
-        update: {},
+        update: {
+            password: hashedPassword,
+            role: "ADMIN"
+        },
 
         create: {
-            name: "Admin Demo",
+            name: "Admin Test",
             email: "admin@test.com",
-            password: "123",
+            password: hashedPassword,
             role: "ADMIN"
         }
 
@@ -41,7 +64,9 @@ async function main() {
             id: adminUser.id
         },
 
-        update: {},
+        update: {
+            experience_years: 5
+        },
 
         create: {
             id: adminUser.id,
@@ -52,7 +77,7 @@ async function main() {
 
 
     // ===========================================
-    // SUPERVISOR USER
+    // SUPERVISOR
     // ===========================================
 
     const supervisorUser = await prisma.users.upsert({
@@ -61,12 +86,15 @@ async function main() {
             email: "supervisor@test.com"
         },
 
-        update: {},
+        update: {
+            password: hashedPassword,
+            role: "SUPERVISOR"
+        },
 
         create: {
-            name: "Supervisor Demo",
+            name: "Supervisor Test",
             email: "supervisor@test.com",
-            password: "123",
+            password: hashedPassword,
             role: "SUPERVISOR"
         }
 
@@ -79,7 +107,10 @@ async function main() {
             id: supervisorUser.id
         },
 
-        update: {},
+        update: {
+            admin_id: admin.id,
+            company: "Tech Corp"
+        },
 
         create: {
             id: supervisorUser.id,
@@ -91,7 +122,7 @@ async function main() {
 
 
     // ===========================================
-    // INTERN USER
+    // INTERN
     // ===========================================
 
     const internUser = await prisma.users.upsert({
@@ -100,12 +131,15 @@ async function main() {
             email: "intern@test.com"
         },
 
-        update: {},
+        update: {
+            password: hashedPassword,
+            role: "INTERN"
+        },
 
         create: {
-            name: "Intern Demo",
+            name: "Intern Test",
             email: "intern@test.com",
-            password: "123",
+            password: hashedPassword,
             role: "INTERN"
         }
 
@@ -118,12 +152,17 @@ async function main() {
             id: internUser.id
         },
 
-        update: {},
+        update: {
+            admin_id: admin.id,
+            university: "Test University",
+            major: "Computer Systems Engineering",
+            attendance_ratio: 90
+        },
 
         create: {
             id: internUser.id,
             admin_id: admin.id,
-            university: "An-Najah National University",
+            university: "Test University",
             major: "Computer Systems Engineering",
             attendance_ratio: 90
         }
@@ -138,7 +177,7 @@ async function main() {
     let project = await prisma.projects.findFirst({
 
         where: {
-            title: "Project 1"
+            title: "Test Project"
         }
 
     });
@@ -154,13 +193,13 @@ async function main() {
 
                 supervisor_id: supervisor.id,
 
-                title: "Project 1",
+                title: "Test Project",
 
-                description: "Internship Management System",
+                description: "Project used for automated testing",
 
-                start_date: new Date(),
+                start_date: new Date("2026-01-01"),
 
-                end_date: new Date()
+                end_date: new Date("2026-12-31")
 
             }
 
@@ -179,8 +218,6 @@ async function main() {
 
             project_id: project.id,
 
-            intern_id: intern.id,
-
             title: "Task 1"
 
         }
@@ -196,15 +233,13 @@ async function main() {
 
                 project_id: project.id,
 
-                intern_id: intern.id,
-
                 title: "Task 1",
 
-                description: "Build CRUD APIs using Prisma",
+                description: "Task used for automated testing",
 
                 status: "Pending",
 
-                deadline: new Date()
+                deadline: new Date("2026-12-31")
 
             }
 
@@ -214,41 +249,37 @@ async function main() {
 
 
     // ===========================================
-    // FEEDBACK
+    // SUBMISSION
     // ===========================================
 
-    let feedback = await prisma.feedbacks.findFirst({
+    let submission = await prisma.submission.findFirst({
 
         where: {
 
-            task_id: task.id,
-
             intern_id: intern.id,
 
-            supervisor_id: supervisor.id
+            task_id: task.id
 
         }
 
     });
 
 
-    if (!feedback) {
+    if (!submission) {
 
-        feedback = await prisma.feedbacks.create({
+        submission = await prisma.submission.create({
 
             data: {
 
-                task_id: task.id,
-
                 intern_id: intern.id,
 
-                supervisor_id: supervisor.id,
+                task_id: task.id,
 
-                comment: "Excellent progress",
+                submission_date: new Date(),
 
-                rating: 5,
+                status: "Pending",
 
-                date: new Date()
+                file_url: "test-file.pdf"
 
             }
 
@@ -257,39 +288,49 @@ async function main() {
     }
 
 
-    console.log("--------------------------------------------");
+    // ===========================================
+    // FINISHED
+    // ===========================================
 
-    console.log("Seed completed successfully!");
+    console.log("-----------------------------------");
 
-    console.log("Admin User ID:", adminUser.id);
+    console.log("SEED COMPLETED SUCCESSFULLY");
 
-    console.log("Supervisor User ID:", supervisorUser.id);
+    console.log("Admin ID:", admin.id);
 
-    console.log("Intern User ID:", internUser.id);
+    console.log("Supervisor ID:", supervisor.id);
+
+    console.log("Intern ID:", intern.id);
 
     console.log("Project ID:", project.id);
 
     console.log("Task ID:", task.id);
 
-    console.log("Feedback ID:", feedback.id);
+    console.log("Submission ID:", submission.id);
 
-    console.log("--------------------------------------------");
+    console.log("-----------------------------------");
 
 }
 
 
+// ===========================================
+// RUN SEED
+// ===========================================
+
 main()
 
-.catch((error) => {
+    .catch((error) => {
 
-    console.error(error);
+        console.error("SEED ERROR:");
 
-    process.exit(1);
+        console.error(error);
 
-})
+        process.exit(1);
 
-.finally(async () => {
+    })
 
-    await prisma.$disconnect();
+    .finally(async () => {
 
-});
+        await prisma.$disconnect();
+
+    });

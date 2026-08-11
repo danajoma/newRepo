@@ -1,9 +1,8 @@
 const { z } = require("zod");
 
-
 const projectSchema = z.object({
 
-    created_by_admin_id: z.number().positive(),
+    supervisor_id: z.number().positive(),
 
     title: z.string()
         .min(3, "Title must be at least 3 characters"),
@@ -16,5 +15,4 @@ const projectSchema = z.object({
 
 });
 
-
-module.exports = {projectSchema};
+module.exports = { projectSchema };

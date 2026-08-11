@@ -34,6 +34,50 @@ const prisma = new PrismaClient({
 
 // REGISTER
 
+
+/**
+ * @swagger
+ * /auth/register:
+ *   post:
+ *     summary: Register a new user
+ *     description: Create a new user account
+ *     tags:
+ *       - Authentication
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - name
+ *               - email
+ *               - password
+ *               - role
+ *             properties:
+ *               name:
+ *                 type: string
+ *                 example: Dana
+ *               email:
+ *                 type: string
+ *                 example: dana@example.com
+ *               password:
+ *                 type: string
+ *                 example: "12345678"
+ *               role:
+ *                 type: string
+ *                 enum:
+ *                   - ADMIN
+ *                   - SUPERVISOR
+ *                   - INTERN
+ *                 example: INTERN
+ *     responses:
+ *       200:
+ *         description: User created successfully
+ *       400:
+ *         description: Email already exists or validation error
+ */
+
 router.post("/register", async(req,res)=>{
 
 
@@ -131,7 +175,51 @@ router.post("/register", async(req,res)=>{
 
 // LOGIN
 
-
+/**
+ * @swagger
+ * /auth/login:
+ *   post:
+ *     summary: Login user
+ *     description: Login using email and password and receive a JWT token
+ *     tags:
+ *       - Authentication
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - email
+ *               - password
+ *             properties:
+ *               email:
+ *                 type: string
+ *                 example: dana@example.com
+ *               password:
+ *                 type: string
+ *                 example: "12345678"
+ *     responses:
+ *       200:
+ *         description: Login successful
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Login successful
+ *                 token:
+ *                   type: string
+ *                   example: eyJhbGciOiJIUzI1NiIs...
+ *       401:
+ *         description: Wrong password
+ *       404:
+ *         description: User not found
+ *       400:
+ *         description: Validation error
+ */
 router.post("/login", async(req,res)=>{
 
 
@@ -173,13 +261,7 @@ router.post("/login", async(req,res)=>{
         // compare passwords
 
 
-        const passwordMatch = await bcrypt.compare(
-
-            data.password,
-
-            user.password
-
-        );
+        const passwordMatch = await bcrypt.compare( data.password, user.password);
 
 
 
@@ -248,6 +330,41 @@ router.post("/login", async(req,res)=>{
 
 // CURRENT USER
 // لازم اتاكد من التوكين انه لسا موجود 
+/**
+ * @swagger
+ * /auth/me:
+ *   get:
+ *     summary: Get current user
+ *     description: Get the currently authenticated user's information
+ *     tags:
+ *       - Authentication
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Current user
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Current user
+ *                 user:
+ *                   type: object
+ *                   properties:
+ *                     id:
+ *                       type: integer
+ *                       example: 1
+ *                     role:
+ *                       type: string
+ *                       example: INTERN
+ *       401:
+ *         description: Unauthorized - invalid or missing token
+ *       500:
+ *         description: Server error
+ */
 router.get("/me", authMiddleware, async(req, res)=>{
 
     try {

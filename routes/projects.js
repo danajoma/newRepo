@@ -9,6 +9,7 @@ const { PrismaPg } = require("@prisma/adapter-pg");
 const { projectSchema } = require("../validation/project.validation");
 
 const adapter = new PrismaPg({
+
     connectionString: process.env.DATABASE_URL
 });
 
@@ -22,9 +23,8 @@ const authMiddleware = require("../middleware/auth.middleware");
 const allowRoles = require("../middleware/role.middleware");
 
 
-// ===============================
+
 // GET ALL PROJECTS
-// ===============================
 
 router.get("/", authMiddleware,
 allowRoles("ADMIN","SUPERVISOR"), async (req,res)=>{
@@ -53,18 +53,11 @@ allowRoles("ADMIN","SUPERVISOR"), async (req,res)=>{
             take: limit,
 
 
-            where:{
-
-                OR:[
-
-                    {
-                        title:{
+            where:{ OR:[ { title:{
                             contains:search,
                             mode:"insensitive"
                         }
                     },
-
-
                     {
                         description:{
                             contains:search,
@@ -113,9 +106,8 @@ allowRoles("ADMIN","SUPERVISOR"), async (req,res)=>{
 
 
 
-// ===============================
+
 // GET PROJECT BY ID
-// ===============================
 
 router.get("/:id",authMiddleware,
 allowRoles("ADMIN","SUPERVISOR"),  async (req, res) => {
@@ -162,9 +154,9 @@ allowRoles("ADMIN","SUPERVISOR"),  async (req, res) => {
 
 
 
-// ===============================
+
 // CREATE PROJECT
-// ===============================
+
 
 router.post("/", authMiddleware,
 allowRoles("ADMIN") , async (req, res) => {
@@ -247,9 +239,9 @@ if(!supervisor){
 
 
 
-// ===============================
+
 // UPDATE PROJECT
-// ===============================
+
 
 router.put("/:id",authMiddleware,
 allowRoles("ADMIN","SUPERVISOR") ,  async (req, res) => {
@@ -296,9 +288,9 @@ allowRoles("ADMIN","SUPERVISOR") ,  async (req, res) => {
 
 
 
-// ===============================
+
 // DELETE PROJECT
-// ===============================
+
 
 router.delete("/:id",authMiddleware,
     allowRoles("ADMIN"), async (req, res) => {
