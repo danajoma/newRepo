@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Card from '../components/Card'
 import Loading from '../components/Loading'
+import Button from '../components/Button'
+import Input from '../components/Input'
 
 function Dashboard() {
   const [projects, setProjects] = useState([])
@@ -74,61 +76,77 @@ function Dashboard() {
   }
 
   return (
-    <div>
-      <h1>Dashboard</h1>
+    <div className="dashboard-page">
 
-      <button onClick={handleLogout}>
-        Logout
-      </button>
+      <Card className="dashboard-header">
+        <div>
+          <h1>Dashboard</h1>
+          <p>Welcome to the internship system.</p>
+        </div>
 
-      <h2>Projects</h2>
+        <Button onClick={handleLogout}>
+          Logout
+        </Button>
+      </Card>
 
-      <input
-        type="text"
-        placeholder="Search projects..."
-        value={search}
-        onChange={handleSearch}
-      />
+      <Card className="projects-section">
+        <h2>Projects</h2>
+
+        <Input
+          type="text"
+          placeholder="Search projects..."
+          value={search}
+          onChange={handleSearch}
+          className="project-search"
+        />
+      </Card>
 
       {loading && <Loading />}
 
-      {error && <p>{error}</p>}
+      {error && (
+        <Card className="error-message">
+          <p>{error}</p>
+        </Card>
+      )}
 
       {!loading && !error && (
-        <div>
+        <Card className="projects-list">
           {projects.length === 0 ? (
-            <p> No projects found. </p>
+            <p>No projects found.</p>
           ) : (
             projects.map((project) => (
-              <Card key={project.id}>
+              <Card
+                key={project.id}
+                className="project-card"
+              >
                 <h3>{project.title}</h3>
                 <p>{project.description}</p>
               </Card>
             ))
           )}
-        </div>
+        </Card>
       )}
 
       {!loading && !error && projects.length > 0 && (
-        <div>
-          <button
+        <Card className="pagination">
+          <Button
             onClick={handlePrevious}
             disabled={page === 1}
           >
+            Previous
+          </Button>
 
-          Previous
-          </button>
+          <span>Page {page}</span>
 
-          <span> Page {page} </span>
-
-          <button
+          <Button
             onClick={handleNext}
             disabled={projects.length < limit}
           >
             Next
-          </button>
-        </div>
+          </Button>
+        </Card>
       )}
+
     </div>
   )
 }
