@@ -1,6 +1,6 @@
-function Card({ children }) {
+function Card({ children, className = '' }) {
   return (
-    <div>
+    <div className={className}>
       {children}
     </div>
   )
