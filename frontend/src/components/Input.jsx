@@ -2,7 +2,8 @@ function Input({
   type = 'text',
   placeholder,
   value,
-  onChange
+  onChange,
+  className = ''
 }) {
   return (
     <input
@@ -10,6 +11,7 @@ function Input({
       placeholder={placeholder}
       value={value}
       onChange={onChange}
+      className={className}
     />
   )
 }
