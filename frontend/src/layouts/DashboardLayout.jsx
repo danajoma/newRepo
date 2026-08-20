@@ -4,11 +4,15 @@ import Sidebar from '../components/Sidebar'
 
 function DashboardLayout() {
   return (
-    <div className="dashboard-layout">
-      <Navbar />
+     <div className="dashboard-layout">
+      <header>
+        <Navbar />
+      </header>
 
       <div className="dashboard-content">
-        <Sidebar />
+        <aside>
+          <Sidebar />
+        </aside>
 
         <main className="main-content">
           <Outlet />
