@@ -21,3 +21,14 @@ beforeAll(() => {
 
     console.log("TEST database is ready.");
 });
+
+afterAll(() => {
+    console.log("Cleaning up TEST database...");
+
+    execSync("npx prisma migrate reset --force", {
+        stdio: "inherit",
+        env: process.env
+    });
+
+    console.log("TEST database cleaned.");
+});

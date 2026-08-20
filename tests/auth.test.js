@@ -24,7 +24,7 @@ describe("Authentication", () => {
     // REGISTER
   
 
-    test("POST /auth/register should create a user", async () => {
+     test("POST /auth/register should create a user", async () => {
 
         const res = await request(app)
             .post("/auth/register")
@@ -34,7 +34,8 @@ describe("Authentication", () => {
                 password: "Test@123",
                 role: "ADMIN"
             });
-console.log("REGISTER RESPONSE:", res.statusCode, res.body);
+
+        console.log("REGISTER RESPONSE:", res.statusCode, res.body);
         expect(res.statusCode).toBe(200);
 
         expect(res.body.message)
@@ -301,9 +302,9 @@ console.log("REGISTER RESPONSE:", res.statusCode, res.body);
 
 describe("Projects API", () => {
 
-    // ===========================================
+    
     // GET ALL PROJECTS
-    // ===========================================
+   
 
     test("GET /projects should allow admin", async () => {
 
@@ -330,9 +331,9 @@ describe("Projects API", () => {
     });
 
 
-    // ===========================================
+    
     // GET PROJECT BY ID
-    // ===========================================
+    
 
     test("GET /projects/:id should return project", async () => {
 
@@ -358,9 +359,7 @@ describe("Projects API", () => {
     });
 
 
-    // ===========================================
     // PROJECT NOT FOUND
-    // ===========================================
 
     test("GET /projects/:id should return 404 if project does not exist", async () => {
 
@@ -387,9 +386,7 @@ describe("Projects API", () => {
     });
 
 
-    // ===========================================
     // CREATE PROJECT - SUCCESS
-    // ===========================================
 
     test("POST /projects should allow admin to create project", async () => {
 

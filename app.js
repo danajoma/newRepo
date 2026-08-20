@@ -7,6 +7,9 @@ const swaggerSpec = require("./swagger");
 const app = express();
 
 app.use(express.json());
+const cors = require("cors");
+
+app.use(cors());
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 const authRoutes = require("./routes/auth.routes");
 app.use("/auth", authRoutes);

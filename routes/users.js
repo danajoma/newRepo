@@ -74,21 +74,12 @@ allowRoles("ADMIN"), async (req, res) => {
     try {
 
 
-        // 1- أخذ بيانات الصفحة من الرابط
-
         const page = Number(req.query.page) || 1;
 
         const limit = Number(req.query.limit) || 10;
 
 
-
-        // 2- حساب عدد العناصر التي نتخطاها
-
         const skip = (page - 1) * limit;
-
-
-
-        // 3- جلب المستخدمين حسب الصفحة
 
        const search = req.query.search || "";
 
@@ -97,15 +88,10 @@ const role = req.query.role;
 
 
 const users = await prisma.users.findMany({
+skip: skip,
+take: limit, where: {
 
-    skip: skip,
-
-    take: limit,
-
-
- where: {
-
-   AND: [
+ AND: [
 
         search
             ? {
@@ -167,6 +153,58 @@ const users = await prisma.users.findMany({
 
 
 // CREATE USER
+/**
+ * @swagger
+ * /users:
+ *   post:
+ *     summary: Create a new user
+ *     description: Create a new user account. Only administrators can create users.
+ *     tags:
+ *       - Users
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - name
+ *               - email
+ *               - password
+ *               - role
+ *             properties:
+ *               name:
+ *                 type: string
+ *                 example: Dana
+ *               email:
+ *                 type: string
+ *                 format: email
+ *                 example: dana@example.com
+ *               password:
+ *                 type: string
+ *                 example: "12345678"
+ *               role:
+ *                 type: string
+ *                 enum:
+ *                   - ADMIN
+ *                   - SUPERVISOR
+ *                   - INTERN
+ *                 example: INTERN
+ *     responses:
+ *       200:
+ *         description: User created successfully
+ *       400:
+ *         description: Email already exists or validation error
+ *       401:
+ *         description: Unauthorized - missing or invalid token
+ *       403:
+ *         description: Forbidden - Admin access required
+ *       500:
+ *         description: Server error
+ */
+
 router.post("/", authMiddleware,
 allowRoles("ADMIN"), async (req, res) => {
 
@@ -190,7 +228,6 @@ allowRoles("ADMIN"), async (req, res) => {
             });
 
         }
-
 
         // 3- hash password
         const hashedPassword = await bcrypt.hash(
@@ -281,6 +318,38 @@ allowRoles("ADMIN"), async (req, res) => {
 });
 
 // GET USER BY ID
+/**
+ * @swagger
+ * /users/{id}:
+ *   get:
+ *     summary: Get user by ID
+ *     description: Retrieve a specific user by their ID. Only administrators can access this endpoint.
+ *     tags:
+ *       - Users
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *         example: 1
+ *         description: User ID
+ *     responses:
+ *       200:
+ *         description: User retrieved successfully
+ *       401:
+ *         description: Unauthorized - missing or invalid token
+ *       403:
+ *         description: Forbidden - Admin access required
+ *       404:
+ *         description: User not found
+ *       500:
+ *         description: Server error
+ */
+
+
 router.get("/:id", authMiddleware,
     allowRoles("ADMIN"), async (req, res) => {
 
@@ -310,85 +379,127 @@ router.get("/:id", authMiddleware,
 
 
 // UPDATE USER
+/**
+ * @swagger
+ * /users/{id}:
+ *   put:
+ *     summary: Update a user
+ *     description: Update an existing user's information. Only administrators can update users.
+ *     tags:
+ *       - Users
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *         example: 1
+ *         description: User ID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               name:
+ *                 type: string
+ *                 example: Dana Updated
+ *               email:
+ *                 type: string
+ *                 format: email
+ *                 example: dana.updated@example.com
+ *               password:
+ *                 type: string
+ *                 example: "12345678"
+ *               role:
+ *                 type: string
+ *                 enum:
+ *                   - ADMIN
+ *                   - SUPERVISOR
+ *                   - INTERN
+ *                 example: INTERN
+ *     responses:
+ *       200:
+ *         description: User updated successfully
+ *       401:
+ *         description: Unauthorized - missing or invalid token
+ *       403:
+ *         description: Forbidden - Admin access required
+ *       404:
+ *         description: User not found
+ *       500:
+ *         description: Server error
+ */
 router.put("/:id",
     authMiddleware,
     allowRoles("ADMIN"),
     async (req, res) => {
 
     try {
-
-        // 1- أخذ الـ id من الرابط
-
         const id = Number(req.params.id);
-
-
-
-        // 2- التأكد أن المستخدم موجود
 
         const existingUser = await prisma.users.findUnique({
 
-            where:{
-                id:id
-            }
-
-        });
-
+            where:{id:id} });
 
 
         if(!existingUser){
+             return res.status(404).json({
+                message:"User not found" }); }
 
-            return res.status(404).json({
-
-                message:"User not found"
-
-            });
-
-        }
-
-
-
-        // 3- تعديل بيانات المستخدم
 
         const updatedUser = await prisma.users.update({
-
-            where:{
-                id:id
-            },
-
+            where:{ id:id  },
             data:req.body
 
         });
 
-
-
-        // 4- إرجاع النتيجة
-
         res.json({
-
-            message:"User updated successfully",
-
-            user:updatedUser
-
-        });
-
-
-
-    } catch(error){
-
-
+             message:"User updated successfully",
+             user:updatedUser });}
+             
+        catch(error){
         res.status(500).json({
-
             error:error.message
-
-        });
-
-
-    }
+        }); }
 
 });
 
 
 // DELETE USER
+/**
+ * @swagger
+ * /users/{id}:
+ *   delete:
+ *     summary: Delete a user
+ *     description: Delete a user by ID. Only administrators can delete users.
+ *     tags:
+ *       - Users
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *         example: 1
+ *         description: User ID
+ *     responses:
+ *       200:
+ *         description: User deleted successfully
+ *       401:
+ *         description: Unauthorized - missing or invalid token
+ *       403:
+ *         description: Forbidden - Admin access required
+ *       404:
+ *         description: User not found
+ *       500:
+ *         description: Server error
+ */
 router.delete("/:id",authMiddleware,
     allowRoles("ADMIN"),  async(req,res)=>{
 
