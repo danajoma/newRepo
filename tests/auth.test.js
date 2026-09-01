@@ -24,24 +24,31 @@ describe("Authentication", () => {
     // REGISTER
   
 
-     test("POST /auth/register should create a user", async () => {
+     test("POST /auth/register should create an intern", async () => {
 
-        const res = await request(app)
-            .post("/auth/register")
-            .send({
-                name: "Test Register User",
-                email: "register.unique.test@example.com",
-                password: "Test@123",
-                role: "ADMIN"
-            });
+    const res = await request(app)
+        .post("/auth/register")
+        .send({
+            name: "Test Register User",
+            email: "register.unique.test@example.com",
+            password: "Test@123",
+            role: "INTERN"
+        });
 
-        console.log("REGISTER RESPONSE:", res.statusCode, res.body);
-        expect(res.statusCode).toBe(200);
+    console.log("REGISTER RESPONSE:", res.statusCode, res.body);
 
-        expect(res.body.message)
-            .toBe("User created successfully");
+    expect(res.statusCode).toBe(201);
 
-    });
+    expect(res.body.message)
+        .toBe("User created successfully");
+
+    expect(res.body.user.role)
+        .toBe("INTERN");
+
+    expect(res.body.user.password)
+        .toBeUndefined();
+
+});
 
 
     test("POST /auth/register should reject existing email", async () => {

@@ -52,7 +52,10 @@ app.use("/feedbacks", feedbacksRouter);
 const submissionRouter = require("./routes/submission");
 app.use("/submission", submissionRouter);
 
+const internTasksRoutes = require("./routes/internTasks");
 
+app.use("/intern-tasks", internTasksRoutes);
+app.use("/uploads", express.static("uploads"));
 
 const PORT = process.env.PORT || 3000;
 

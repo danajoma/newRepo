@@ -1,389 +1,615 @@
 const express = require("express");
 const router = express.Router();
 
-const { feedbackSchema } = require("../validation/feedback.validation");
-
 const { PrismaClient } = require("../generated/prisma");
 const { PrismaPg } = require("@prisma/adapter-pg");
-
 
 const adapter = new PrismaPg({
     connectionString: process.env.DATABASE_URL
 });
 
-
 const prisma = new PrismaClient({
     adapter
 });
 
-
 const authMiddleware = require("../middleware/auth.middleware");
-
 const allowRoles = require("../middleware/role.middleware");
 
 
+// ======================================================
+// GET FEEDBACK CHAT FOR TASK
+// GET /feedback/task/:taskId
+// ======================================================
 
-// =========================
-// GET ALL FEEDBACKS
-// =========================
+router.get(
+    "/task/:taskId",
+    authMiddleware,
+    allowRoles("ADMIN", "SUPERVISOR", "INTERN"),
+    async (req, res) => {
 
-router.get("/", authMiddleware,
-allowRoles("ADMIN","SUPERVISOR"), async (req,res)=>{
+        try {
 
+            const taskId = Number(req.params.taskId);
 
-    try {
-
-
-        const feedbacks = await prisma.feedbacks.findMany({
-
-            include:{
-                task:true,
-                intern:true,
-                supervisor:true
+            if (!taskId) {
+                return res.status(400).json({
+                    message: "Invalid task ID"
+                });
             }
 
-        });
+
+            const task = await prisma.tasks.findUnique({
+                where: {
+                    id: taskId
+                },
+
+                include: {
+                    project: true,
+                    taskInterns: true
+                }
+            });
 
 
-        res.json(feedbacks);
-
-
-
-    }catch(error){
-
-
-        res.status(500).json({
-            error:error.message
-        });
-
-    }
-
-
-});
-
-
-
-
-
-// =========================
-// GET FEEDBACK BY ID
-// =========================
-
-
-router.get("/:id", authMiddleware,
-allowRoles("ADMIN","SUPERVISOR"), async(req,res)=>{
-
-
-    try {
-
-
-        const feedback = await prisma.feedbacks.findUnique({
-
-            where:{
-                id:Number(req.params.id)
-            },
-
-            include:{
-                task:true,
-                intern:true,
-                supervisor:true
+            if (!task) {
+                return res.status(404).json({
+                    message: "Task not found"
+                });
             }
 
-        });
+
+            // ==================================================
+            // AUTHORIZATION
+            // ==================================================
+
+            if (req.user.role === "SUPERVISOR") {
+
+                if (
+                    task.project?.supervisor_id !==
+                    req.user.id
+                ) {
+
+                    return res.status(403).json({
+                        message:
+                            "You cannot view feedback for this task"
+                    });
+
+                }
+
+            }
 
 
+            if (req.user.role === "INTERN") {
 
-        if(!feedback){
+                const isAssigned =
+                    task.taskInterns?.some(
+                        taskIntern =>
+                            Number(taskIntern.intern_id) ===
+                            Number(req.user.id)
+                    );
 
-            return res.status(404).json({
-                message:"Feedback not found"
+
+                if (!isAssigned) {
+
+                    return res.status(403).json({
+                        message:
+                            "You are not assigned to this task"
+                    });
+
+                }
+
+            }
+
+
+            // ==================================================
+            // GET ALL MESSAGES
+            // ==================================================
+
+            const feedbacks =
+                await prisma.feedbacks.findMany({
+
+                    where: {
+                        task_id: taskId
+                    },
+
+                    include: {
+                        intern: {
+                            include: {
+                                user: true
+                            }
+                        },
+
+                        supervisor: {
+                            include: {
+                                user: true
+                            }
+                        }
+                    },
+
+                    orderBy: {
+                        date: "asc"
+                    }
+
+                });
+
+
+            res.json(feedbacks);
+
+        } catch (error) {
+
+            console.error(
+                "GET FEEDBACK ERROR:",
+                error
+            );
+
+            res.status(500).json({
+                error: error.message
             });
 
         }
 
-
-        res.json(feedback);
-
-
-
-    }catch(error){
-
-
-        res.status(500).json({
-            error:error.message
-        });
-
     }
+);
 
 
-});
+// ======================================================
+// CREATE FEEDBACK MESSAGE
+// POST /feedback
+// ======================================================
+
+router.post(
+    "/",
+    authMiddleware,
+    allowRoles("SUPERVISOR", "INTERN"),
+    async (req, res) => {
+
+        try {
+
+            const {
+                task_id,
+                comment,
+                rating
+            } = req.body;
 
 
+            const taskId = Number(task_id);
 
 
+            if (!taskId) {
+
+                return res.status(400).json({
+                    message: "Task ID is required"
+                });
+
+            }
 
 
+            if (
+                !comment ||
+                !comment.trim()
+            ) {
 
-// =========================
-// CREATE FEEDBACK
-// =========================
+                return res.status(400).json({
+                    message: "Comment is required"
+                });
 
-
-router.post("/", authMiddleware,
-allowRoles("SUPERVISOR"), async(req,res)=>{
-
-
-    try {
-
-
-        // Validation
-
-        const result = feedbackSchema.safeParse(req.body);
+            }
 
 
-        if(!result.success){
+            // ==================================================
+            // GET TASK
+            // ==================================================
 
-            return res.status(400).json({
+            const task =
+                await prisma.tasks.findUnique({
 
-                error: result.error.errors
+                    where: {
+                        id: taskId
+                    },
 
+                    include: {
+                        project: true,
+                        taskInterns: true
+                    }
+
+                });
+
+
+            if (!task) {
+
+                return res.status(404).json({
+                    message: "Task not found"
+                });
+
+            }
+
+
+            // ==================================================
+            // SUPERVISOR
+            // ==================================================
+
+            if (
+                req.user.role === "SUPERVISOR"
+            ) {
+
+                if (
+                    task.project?.supervisor_id !==
+                    req.user.id
+                ) {
+
+                    return res.status(403).json({
+                        message:
+                            "You cannot send feedback for this task"
+                    });
+
+                }
+
+            }
+
+
+            // ==================================================
+            // INTERN
+            // ==================================================
+
+            let internId;
+
+
+            if (
+                req.user.role === "INTERN"
+            ) {
+
+                const assignedIntern =
+                    task.taskInterns?.find(
+                        taskIntern =>
+                            Number(
+                                taskIntern.intern_id
+                            ) ===
+                            Number(req.user.id)
+                    );
+
+
+                if (!assignedIntern) {
+
+                    return res.status(403).json({
+                        message:
+                            "You are not assigned to this task"
+                    });
+
+                }
+
+
+                internId =
+                    Number(req.user.id);
+
+            }
+
+
+            // ==================================================
+            // SUPERVISOR NEEDS INTERN ID
+            // ==================================================
+
+            if (
+                req.user.role === "SUPERVISOR"
+            ) {
+
+                internId =
+                    Number(req.body.intern_id);
+
+
+                if (!internId) {
+
+                    return res.status(400).json({
+                        message:
+                            "Intern ID is required"
+                    });
+
+                }
+
+
+                const isAssigned =
+                    task.taskInterns?.some(
+                        taskIntern =>
+                            Number(
+                                taskIntern.intern_id
+                            ) === internId
+                    );
+
+
+                if (!isAssigned) {
+
+                    return res.status(400).json({
+                        message:
+                            "This intern is not assigned to this task"
+                    });
+
+                }
+
+            }
+
+
+            // ==================================================
+            // CREATE MESSAGE
+            // ==================================================
+
+            const feedback =
+                await prisma.feedbacks.create({
+
+                    data: {
+
+                        task_id: taskId,
+
+                        intern_id:
+                            internId,
+
+                        supervisor_id:
+                            task.project.supervisor_id,
+
+                        comment:
+                            comment.trim(),
+
+                        rating:
+                            rating !== undefined &&
+                            rating !== null &&
+                            rating !== ""
+                                ? Number(rating)
+                                : 0,
+
+                        date:
+                            new Date()
+
+                    },
+
+                    include: {
+
+                        intern: {
+                            include: {
+                                user: true
+                            }
+                        },
+
+                        supervisor: {
+                            include: {
+                                user: true
+                            }
+                        }
+
+                    }
+
+                });
+
+
+            res.status(201).json(
+                feedback
+            );
+
+        } catch (error) {
+
+            console.error(
+                "CREATE FEEDBACK ERROR:",
+                error
+            );
+
+            res.status(500).json({
+                error: error.message
             });
 
         }
 
+    }
+);
 
 
-        // Check Task exists
+// ======================================================
+// UPDATE FEEDBACK MESSAGE
+// PUT /feedback/:id
+// ======================================================
 
-        const task = await prisma.tasks.findUnique({
+router.put(
+    "/:id",
+    authMiddleware,
+    allowRoles("SUPERVISOR", "INTERN"),
+    async (req, res) => {
 
-            where:{
-                id:Number(req.body.task_id)
-            },
+        try {
+
+            const feedbackId =
+                Number(req.params.id);
 
 
-            include:{
-                submissions:true
+            const feedback =
+                await prisma.feedbacks.findUnique({
+
+                    where: {
+                        id: feedbackId
+                    }
+
+                });
+
+
+            if (!feedback) {
+
+                return res.status(404).json({
+                    message: "Feedback not found"
+                });
+
             }
 
-        });
+
+            // Only the supervisor can edit
+            // supervisor messages.
+            if (
+                req.user.role === "SUPERVISOR" &&
+                feedback.supervisor_id !==
+                req.user.id
+            ) {
+
+                return res.status(403).json({
+                    message:
+                        "You cannot update this feedback"
+                });
+
+            }
 
 
+            // Intern can only edit messages
+            // belonging to their own intern ID.
+            if (
+                req.user.role === "INTERN" &&
+                feedback.intern_id !==
+                req.user.id
+            ) {
 
-        if(!task){
+                return res.status(403).json({
+                    message:
+                        "You cannot update this feedback"
+                });
 
-            return res.status(404).json({
+            }
 
-                message:"Task not found"
 
+            if (
+                !req.body.comment ||
+                !req.body.comment.trim()
+            ) {
+
+                return res.status(400).json({
+                    message:
+                        "Comment is required"
+                });
+
+            }
+
+
+            const updatedFeedback =
+                await prisma.feedbacks.update({
+
+                    where: {
+                        id: feedbackId
+                    },
+
+                    data: {
+
+                        comment:
+                            req.body.comment.trim()
+
+                    }
+
+                });
+
+
+            res.json(
+                updatedFeedback
+            );
+
+        } catch (error) {
+
+            console.error(
+                "UPDATE FEEDBACK ERROR:",
+                error
+            );
+
+            res.status(500).json({
+                error: error.message
             });
 
         }
 
+    }
+);
 
 
+// ======================================================
+// DELETE FEEDBACK MESSAGE
+// DELETE /feedback/:id
+// ======================================================
+
+router.delete(
+    "/:id",
+    authMiddleware,
+    allowRoles("SUPERVISOR", "INTERN"),
+    async (req, res) => {
+
+        try {
+
+            const feedbackId =
+                Number(req.params.id);
 
 
-        // Check intern submitted this task
+            const feedback =
+                await prisma.feedbacks.findUnique({
 
-        const hasSubmission = task.submissions.some(
+                    where: {
+                        id: feedbackId
+                    }
 
-            submission =>
-            submission.intern_id === Number(req.body.intern_id)
-
-        );
-
+                });
 
 
-        if(!hasSubmission){
+            if (!feedback) {
 
-            return res.status(400).json({
+                return res.status(404).json({
+                    message: "Feedback not found"
+                });
 
-                message:"This intern has no submission for this task"
+            }
 
+
+            if (
+                req.user.role === "SUPERVISOR" &&
+                feedback.supervisor_id !==
+                req.user.id
+            ) {
+
+                return res.status(403).json({
+                    message:
+                        "You cannot delete this feedback"
+                });
+
+            }
+
+
+            if (
+                req.user.role === "INTERN" &&
+                feedback.intern_id !==
+                req.user.id
+            ) {
+
+                return res.status(403).json({
+                    message:
+                        "You cannot delete this feedback"
+                });
+
+            }
+
+
+            await prisma.feedbacks.delete({
+
+                where: {
+                    id: feedbackId
+                }
+
+            });
+
+
+            res.json({
+                message:
+                    "Feedback deleted successfully"
+            });
+
+        } catch (error) {
+
+            console.error(
+                "DELETE FEEDBACK ERROR:",
+                error
+            );
+
+            res.status(500).json({
+                error: error.message
             });
 
         }
 
-
-
-
-        // Create Feedback
-
-        const feedback = await prisma.feedbacks.create({
-
-
-            data:{
-
-
-                task_id:Number(req.body.task_id),
-
-
-                intern_id:Number(req.body.intern_id),
-
-
-                supervisor_id:req.user.id,
-
-
-                comment:req.body.comment,
-
-
-                rating:Number(req.body.rating),
-
-
-                date:req.body.date 
-                ? new Date(req.body.date)
-                : new Date()
-
-
-            }
-
-
-        });
-
-
-
-        res.status(201).json(feedback);
-
-
-
-    }catch(error){
-
-
-        res.status(500).json({
-
-            error:error.message
-
-        });
-
     }
-
-
-});
-
-
-
-
-
-
-
-// =========================
-// UPDATE FEEDBACK
-// =========================
-
-
-router.put("/:id", authMiddleware,
-allowRoles("SUPERVISOR"), async(req,res)=>{
-
-
-    try {
-
-
-        const feedback = await prisma.feedbacks.update({
-
-            where:{
-                id:Number(req.params.id)
-            },
-
-
-            data:{
-
-
-                ...(req.body.comment && {
-                    comment:req.body.comment
-                }),
-
-
-                ...(req.body.rating && {
-                    rating:Number(req.body.rating)
-                }),
-
-
-                ...(req.body.date && {
-                    date:new Date(req.body.date)
-                })
-
-
-            }
-
-
-        });
-
-
-
-        res.json(feedback);
-
-
-
-    }catch(error){
-
-
-        res.status(500).json({
-
-            error:error.message
-
-        });
-
-    }
-
-
-});
-
-
-
-
-
-
-
-// =========================
-// DELETE FEEDBACK
-// =========================
-
-
-router.delete("/:id", authMiddleware,
-allowRoles("SUPERVISOR"), async(req,res)=>{
-
-
-    try {
-
-
-        const feedback = await prisma.feedbacks.delete({
-
-            where:{
-                id:Number(req.params.id)
-            }
-
-        });
-
-
-
-        res.json({
-
-            message:"Feedback deleted successfully",
-
-            feedback
-
-        });
-
-
-
-    }catch(error){
-
-
-        res.status(500).json({
-
-            error:error.message
-
-        });
-
-    }
-
-
-});
-
-
-
-
+);
 
 
 module.exports = router;

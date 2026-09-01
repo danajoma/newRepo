@@ -5,402 +5,487 @@ const router = express.Router();
 const { PrismaClient } = require("../generated/prisma");
 const { PrismaPg } = require("@prisma/adapter-pg");
 
-
-const submissionSchema = require("../validation/submission.validation");
-
+const authMiddleware = require("../middleware/auth.middleware");
+const allowRoles = require("../middleware/role.middleware");
 
 const adapter = new PrismaPg({
     connectionString: process.env.DATABASE_URL
 });
 
-
 const prisma = new PrismaClient({
     adapter
 });
 
-const authMiddleware = require("../middleware/auth.middleware");
 
-const allowRoles = require("../middleware/role.middleware");
+// ======================================================
+// CREATE SUBMISSION - INTERN
+// ======================================================
 
+router.post(
+    "/",
+    authMiddleware,
+    allowRoles("INTERN"),
+    async (req, res) => {
 
+        try {
 
-// ===============================
-// GET ALL SUBMISSIONS
-// ===============================
-
-router.get("/", authMiddleware,
-allowRoles("ADMIN","SUPERVISOR"), async (req, res) => {
-
-    try {
-
-        const submissions = await prisma.submission.findMany({
-
-            include: {
-
-                intern: true,
-
-                task: true
-
-            }
-
-        });
+            const taskId = Number(req.body.task_id);
+            const fileUrl = req.body.file_url;
 
 
-        res.json(submissions);
+            // ------------------------------------------
+            // VALIDATE INPUT
+            // ------------------------------------------
 
+            if (!taskId || !fileUrl) {
 
-    } catch (error) {
-
-        res.status(500).json({
-
-            error: error.message
-
-        });
-
-    }
-
-});
-
-
-
-
-
-
-// ===============================
-// GET SUBMISSION BY ID
-// ===============================
-
-router.get("/:id",authMiddleware,
-allowRoles("ADMIN","SUPERVISOR", "INTERN"),  async (req, res) => {
-
-
-    try {
-
-
-        const submission = await prisma.submission.findUnique({
-
-
-            where: {
-
-                id: Number(req.params.id)
-
-            },
-
-
-            include: {
-
-                intern: true,
-
-                task: true
+                return res.status(400).json({
+                    message: "task_id and file_url are required"
+                });
 
             }
 
 
-        });
+            // ------------------------------------------
+            // CHECK TASK ASSIGNMENT
+            // ------------------------------------------
 
+            const taskIntern = await prisma.taskIntern.findFirst({
 
-
-        if (!submission) {
-
-
-            return res.status(404).json({
-
-                error: "Submission not found"
-
-            });
-
-
-        }
-
-
-
-        res.json(submission);
-
-
-
-    } catch (error) {
-
-
-        res.status(500).json({
-
-            error: error.message
-
-        });
-
-
-    }
-
-
-});
-
-
-
-
-
-
-
-// ===============================
-// CREATE SUBMISSION
-// ===============================
-
-router.post("/",authMiddleware,
-allowRoles("INTERN"),  async (req, res) => {
-
-
-    try {
-
-
-        const result = submissionSchema.safeParse(req.body);
-
-
-
-        if (!result.success) {
-
-
-            return res.status(400).json({
-
-                error: result.error.errors
+                where: {
+                    task_id: taskId,
+                    intern_id: req.user.id
+                }
 
             });
 
 
-        }
-
-const task = await prisma.tasks.findUnique({
-
-    where:{
-        id:req.body.task_id
-    }
-
-});
-
-
-if(!task){
-
-    return res.status(404).json({
-        message:"Task not found"
-    });
-
-}
-
-
-       const submission = await prisma.submission.create({
-
-    data: {
-
-        intern_id: req.user.id,
-
-        task_id: req.body.task_id,
-
-        submission_date: new Date(req.body.submission_date),
-
-        status: req.body.status,
-
-        file_url: req.body.file_url
-
-    }
-
-});
-
-
-
-        res.json(submission);
-
-
-
-    } catch (error) {
-
-
-        res.status(500).json({
-
-            error: error.message
-
-        });
-
-
-    }
-
-
-});
-
-
-
-
-
-
-
-
-
-// ===============================
-// UPDATE SUBMISSION
-// ===============================
-
-router.put("/:id", authMiddleware,
-allowRoles("INTERN"), async (req, res) => {
-
-
-    try {
-
-
-        const existingSubmission = await prisma.submission.findUnique({
-
-            where:{
-                id:Number(req.params.id)
-            }
-
-        });
-
-
-
-        if(!existingSubmission){
-
-            return res.status(404).json({
-                message:"Submission not found"
-            });
-
-        }
-
-
-
-
-        if(existingSubmission.intern_id !== req.user.id){
-
-            return res.status(403).json({
-                message:"You cannot update this submission"
-            });
-
-        }
-
-
-
-
-        const updatedSubmission = await prisma.submission.update({
-
-            where: {
-
-                id: Number(req.params.id)
-
-            },
-
-
-            data: {
-
-                status: req.body.status,
-
-                file_url: req.body.file_url
+            if (!taskIntern) {
+
+                return res.status(404).json({
+                    message: "Task not found or not assigned to you"
+                });
 
             }
 
-        });
 
+            // ------------------------------------------
+            // CHECK TASK STATUS
+            // ------------------------------------------
 
+            if (
+                taskIntern.status !== "IN_PROGRESS" &&
+                taskIntern.status !== "FAILED"
+            ) {
 
-        res.json(updatedSubmission);
+                return res.status(400).json({
+                    message:
+                        "Task must be IN_PROGRESS or FAILED before submitting"
+                });
 
-
-
-    } catch (error) {
-
-
-        res.status(500).json({
-
-            error: error.message
-
-        });
-
-
-    }
-
-
-});
-
-
-
-
-
-
-
-
-// ===============================
-// DELETE SUBMISSION
-// ===============================
-
-router.delete("/:id", authMiddleware,
-allowRoles("INTERN"), async(req,res)=>{
-
-
-    try {
-
-
-        const existingSubmission = await prisma.submission.findUnique({
-
-            where:{
-                id:Number(req.params.id)
             }
 
-        });
+
+            // ------------------------------------------
+            // CREATE SUBMISSION
+            // ------------------------------------------
+
+            const submission = await prisma.submission.create({
+
+                data: {
+
+                    intern_id: req.user.id,
+
+                    task_id: taskId,
+
+                    submission_date: new Date(),
+
+                    status: "PENDING",
+
+                    file_url: fileUrl
+
+                }
+
+            });
 
 
+            // ------------------------------------------
+            // TASK → SUBMITTED
+            // ------------------------------------------
 
-        if(!existingSubmission){
+            await prisma.taskIntern.update({
 
-            return res.status(404).json({
-                message:"Submission not found"
+                where: {
+                    id: taskIntern.id
+                },
+
+                data: {
+                    status: "SUBMITTED"
+                }
+
+            });
+
+
+            // ------------------------------------------
+            // RESPONSE
+            // ------------------------------------------
+
+            res.status(201).json({
+
+                message: "Submission created successfully",
+
+                submission
+
+            });
+
+
+        } catch (error) {
+
+            res.status(500).json({
+                error: error.message
             });
 
         }
 
+    }
+);
 
 
+// ======================================================
+// GET MY SUBMISSIONS - INTERN
+// ======================================================
 
-        if(existingSubmission.intern_id !== req.user.id){
+router.get(
+    "/my",
+    authMiddleware,
+    allowRoles("INTERN"),
+    async (req, res) => {
 
-            return res.status(403).json({
-                message:"You cannot delete this submission"
+        try {
+
+            const submissions = await prisma.submission.findMany({
+
+                where: {
+                    intern_id: req.user.id
+                },
+
+                include: {
+                    task: true
+                },
+
+                orderBy: {
+                    submission_date: "desc"
+                }
+
+            });
+
+
+            res.json(submissions);
+
+
+        } catch (error) {
+
+            res.status(500).json({
+                error: error.message
             });
 
         }
 
+    }
+);
 
 
-        const deletedSubmission = await prisma.submission.delete({
+// ======================================================
+// GET SUBMISSIONS FOR TASK - SUPERVISOR
+// ======================================================
 
-            where:{
-                id:Number(req.params.id)
+router.get(
+    "/task/:taskId",
+    authMiddleware,
+    allowRoles("SUPERVISOR"),
+    async (req, res) => {
+
+        try {
+
+            const taskId = Number(req.params.taskId);
+
+
+            // ------------------------------------------
+            // GET TASK
+            // ------------------------------------------
+
+            const task = await prisma.tasks.findUnique({
+
+                where: {
+                    id: taskId
+                },
+
+                include: {
+                    project: true
+                }
+
+            });
+
+
+            if (!task) {
+
+                return res.status(404).json({
+                    message: "Task not found"
+                });
+
             }
 
-        });
+
+            // ------------------------------------------
+            // CHECK SUPERVISOR
+            // ------------------------------------------
+
+            if (
+                task.project.supervisor_id !== req.user.id
+            ) {
+
+                return res.status(403).json({
+                    message: "You cannot view these submissions"
+                });
+
+            }
 
 
+            // ------------------------------------------
+            // GET SUBMISSIONS
+            // ------------------------------------------
 
-        res.json({
+            const submissions =
+                await prisma.submission.findMany({
 
-            message:"Submission deleted successfully",
+                    where: {
+                        task_id: taskId
+                    },
 
-            submission: deletedSubmission
+                    include: {
 
-        });
+                        intern: {
+
+                            include: {
+                                user: true
+                            }
+
+                        }
+
+                    },
+
+                    orderBy: {
+                        submission_date: "desc"
+                    }
+
+                });
 
 
+            res.json(submissions);
 
-    }catch(error){
 
+        } catch (error) {
 
-        res.status(500).json({
-            error:error.message
-        });
+            res.status(500).json({
+                error: error.message
+            });
 
+        }
 
     }
+);
 
 
-});
+// ======================================================
+// REVIEW SUBMISSION - SUPERVISOR
+// ======================================================
+
+router.patch(
+    "/:id/review",
+    authMiddleware,
+    allowRoles("SUPERVISOR"),
+    async (req, res) => {
+
+        try {
+
+            const submissionId = Number(req.params.id);
+
+            const { decision } = req.body;
 
 
+            // ------------------------------------------
+            // VALIDATE DECISION
+            // ------------------------------------------
+
+            if (
+                decision !== "COMPLETED" &&
+                decision !== "FAILED"
+            ) {
+
+                return res.status(400).json({
+                    message:
+                        "Decision must be COMPLETED or FAILED"
+                });
+
+            }
 
 
+            // ------------------------------------------
+            // GET SUBMISSION
+            // ------------------------------------------
+
+            const submission =
+                await prisma.submission.findUnique({
+
+                    where: {
+                        id: submissionId
+                    },
+
+                    include: {
+
+                        task: {
+
+                            include: {
+                                project: true
+                            }
+
+                        }
+
+                    }
+
+                });
 
 
+            if (!submission) {
+
+                return res.status(404).json({
+                    message: "Submission not found"
+                });
+
+            }
+
+
+            // ------------------------------------------
+            // CHECK SUPERVISOR
+            // ------------------------------------------
+
+            if (
+                submission.task.project.supervisor_id !==
+                req.user.id
+            ) {
+
+                return res.status(403).json({
+                    message:
+                        "You cannot review this submission"
+                });
+
+            }
+
+
+            // ------------------------------------------
+            // ONLY PENDING CAN BE REVIEWED
+            // ------------------------------------------
+
+            if (submission.status !== "PENDING") {
+
+                return res.status(400).json({
+                    message:
+                        "This submission has already been reviewed"
+                });
+
+            }
+
+
+            // ------------------------------------------
+            // UPDATE SUBMISSION
+            // ------------------------------------------
+
+            const updatedSubmission =
+                await prisma.submission.update({
+
+                    where: {
+                        id: submissionId
+                    },
+
+                    data: {
+
+                        status:
+                            decision === "COMPLETED"
+                                ? "APPROVED"
+                                : "REJECTED"
+
+                    }
+
+                });
+
+
+            // ------------------------------------------
+            // GET TASK-INTERN
+            // ------------------------------------------
+
+            const taskIntern =
+                await prisma.taskIntern.findFirst({
+
+                    where: {
+
+                        task_id: submission.task_id,
+
+                        intern_id: submission.intern_id
+
+                    }
+
+                });
+
+
+            // ------------------------------------------
+            // UPDATE TASK-INTERN STATUS
+            // ------------------------------------------
+
+            if (taskIntern) {
+
+                await prisma.taskIntern.update({
+
+                    where: {
+                        id: taskIntern.id
+                    },
+
+                    data: {
+
+                        status: decision
+
+                    }
+
+                });
+
+            }
+
+
+            // ------------------------------------------
+            // RESPONSE
+            // ------------------------------------------
+
+            res.json({
+
+                message:
+                    decision === "COMPLETED"
+                        ? "Submission approved and task completed"
+                        : "Submission rejected and task returned to intern",
+
+                submission: updatedSubmission
+
+            });
+
+
+        } catch (error) {
+
+            res.status(500).json({
+                error: error.message
+            });
+
+        }
+
+    }
+);
 
 
 module.exports = router;
