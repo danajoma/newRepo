@@ -27,6 +27,16 @@ function Projects() {
 
 
   // ==========================================
+  // PAGINATION
+  // ==========================================
+
+  const [page, setPage] = useState(1)
+  const [total, setTotal] = useState(0)
+
+  const limit = 10
+
+
+  // ==========================================
   // PROJECT DETAILS
   // ==========================================
 
@@ -57,16 +67,20 @@ function Projects() {
   // GET PROJECTS
   // ==========================================
 
-  const fetchProjects = async () => {
+  const fetchProjects = async (currentPage = page) => {
 
     try {
 
       setLoading(true)
       setError('')
 
-      const data = await api.get('/projects')
+      const data = await api.get(
+        `/projects?page=${currentPage}&limit=${limit}`
+      )
 
       setProjects(data.projects || [])
+
+      setTotal(data.total || 0)
 
     } catch (error) {
 
@@ -137,7 +151,7 @@ function Projects() {
       return
     }
 
-    fetchProjects()
+    fetchProjects(page)
 
     if (user.role === 'ADMIN') {
 
@@ -146,7 +160,29 @@ function Projects() {
 
     }
 
-  }, [user])
+  }, [user, page])
+
+
+  // ==========================================
+  // PAGINATION HANDLERS
+  // ==========================================
+
+  const handleNextPage = () => {
+
+    if (page < Math.ceil(total / limit)) {
+      setPage(page + 1)
+    }
+
+  }
+
+
+  const handlePreviousPage = () => {
+
+    if (page > 1) {
+      setPage(page - 1)
+    }
+
+  }
 
 
   // ==========================================
@@ -310,8 +346,6 @@ function Projects() {
       )
 
 
-      // Add all selected interns
-
       selectedInternIds.forEach(
         (internId) => {
 
@@ -323,8 +357,6 @@ function Projects() {
         }
       )
 
-
-      // Add documentation
 
       if (documentation) {
 
@@ -344,7 +376,7 @@ function Projects() {
 
       resetForm()
 
-      await fetchProjects()
+      await fetchProjects(page)
 
     } catch (error) {
 
@@ -470,7 +502,7 @@ function Projects() {
 
       resetForm()
 
-      await fetchProjects()
+      await fetchProjects(page)
 
     } catch (error) {
 
@@ -508,7 +540,22 @@ function Projects() {
       )
 
 
-      await fetchProjects()
+      // إذا حذفنا آخر مشروع بالصفحة
+      // وكانت الصفحة الحالية أكبر من الأولى
+      // نرجع للصفحة السابقة
+
+      if (
+        projects.length === 1 &&
+        page > 1
+      ) {
+
+        setPage(page - 1)
+
+      } else {
+
+        await fetchProjects(page)
+
+      }
 
     } catch (error) {
 
@@ -859,12 +906,43 @@ function Projects() {
 
           )}
 
+
+          {/* PAGINATION */}
+
+          {total > limit && (
+
+            <div className="projects-pagination">
+
+              <Button
+                onClick={handlePreviousPage}
+                disabled={page === 1}
+              >
+                Previous
+              </Button>
+
+
+              <span>
+                Page {page} of {Math.ceil(total / limit)}
+              </span>
+
+
+              <Button
+                onClick={handleNextPage}
+                disabled={
+                  page >= Math.ceil(total / limit)
+                }
+              >
+                Next
+              </Button>
+
+            </div>
+
+          )}
+
         </section>
 
 
-        {/* =====================================================
-            PROJECT DETAILS MODAL
-        ===================================================== */}
+        {/* PROJECT DETAILS MODAL */}
 
         {showProjectDetails &&
           selectedProject && (
@@ -1262,7 +1340,7 @@ function Projects() {
               <div className="admin-form-field">
 
                 <label>
-                  Project Title
+                  Project Title <span className="required-star">*</span>
                 </label>
 
 
@@ -1283,7 +1361,7 @@ function Projects() {
               <div className="admin-form-field">
 
                 <label>
-                  Supervisor
+                  Supervisor <span className="required-star">*</span>
                 </label>
 
 
@@ -1353,7 +1431,7 @@ function Projects() {
               <div className="admin-form-field admin-form-full">
 
                 <label>
-                  Assign Interns
+                  Assign Interns <span className="required-star">*</span>
                 </label>
 
 
@@ -1475,7 +1553,7 @@ function Projects() {
                 <div className="admin-form-field admin-form-full">
 
                   <label>
-                    Project Documentation
+                    Project Documentation 
                   </label>
 
 
@@ -1498,7 +1576,7 @@ function Projects() {
               <div className="admin-form-field">
 
                 <label>
-                  Start Date
+                  Start Date <span className="required-star">*</span>
                 </label>
 
 
@@ -1520,7 +1598,7 @@ function Projects() {
               <div className="admin-form-field">
 
                 <label>
-                  End Date
+                  End Date <span className="required-star">*</span>
                 </label>
 
 
@@ -1588,7 +1666,7 @@ function Projects() {
 
 
             <p>
-              {projects.length} projects in the system
+              {total} projects in the system
             </p>
 
           </div>
@@ -1613,123 +1691,162 @@ function Projects() {
 
         ) : (
 
-          <div className="admin-projects-table">
+          <>
+
+            <div className="admin-projects-table">
 
 
-            <div className="project-table-header">
+              <div className="project-table-header">
 
-              <span>
-                PROJECT
-              </span>
-
-
-              <span>
-                SUPERVISOR
-              </span>
+                <span>
+                  PROJECT
+                </span>
 
 
-              <span>
-                START DATE
-              </span>
+                <span>
+                  SUPERVISOR
+                </span>
 
 
-              <span>
-                END DATE
-              </span>
+                <span>
+                  START DATE
+                </span>
 
 
-              <span>
-                ACTIONS
-              </span>
+                <span>
+                  END DATE
+                </span>
+
+
+                <span>
+                  ACTIONS
+                </span>
+
+              </div>
+
+
+              {projects.map((project) => (
+
+                <div
+                  key={project.id}
+                  className="project-table-row"
+                >
+
+
+                  <div>
+
+                    <strong>
+                      {project.title}
+                    </strong>
+
+                    <p>
+
+                      {project.description ||
+                        'No description available'}
+
+                    </p>
+
+                  </div>
+
+
+                  <div>
+
+                    {project.supervisor?.user?.name ||
+                      project.supervisor?.user?.username ||
+                      project.supervisor?.user?.email ||
+                      project.supervisor_id ||
+                      '—'}
+
+                  </div>
+
+
+                  <div>
+
+                    {project.start_date
+                      ? project.start_date.slice(0, 10)
+                      : '—'}
+
+                  </div>
+
+
+                  <div>
+
+                    {project.end_date
+                      ? project.end_date.slice(0, 10)
+                      : '—'}
+
+                  </div>
+
+
+                  <div className="project-row-actions">
+
+
+                    <button
+                      className="table-action edit"
+                      onClick={() =>
+                        handleEdit(project)
+                      }
+                    >
+                      Edit
+                    </button>
+
+
+                    <button
+                      className="table-action delete"
+                      onClick={() =>
+                        handleDelete(
+                          project.id
+                        )
+                      }
+                    >
+                      Delete
+                    </button>
+
+                  </div>
+
+                </div>
+
+              ))}
+
 
             </div>
 
 
-            {projects.map((project) => (
+            {/* ==========================================
+                ADMIN PAGINATION
+            ========================================== */}
 
-              <div
-                key={project.id}
-                className="project-table-row"
-              >
+            {total > limit && (
 
+              <div className="projects-pagination">
 
-                <div>
-
-                  <strong>
-                    {project.title}
-                  </strong>
-
-
-                  <p>
-
-                    {project.description ||
-                      'No description available'}
-
-                  </p>
-
-                </div>
+                <Button
+                  onClick={handlePreviousPage}
+                  disabled={page === 1}
+                >
+                  Previous
+                </Button>
 
 
-                <div>
-
-                  {project.supervisor?.user?.name ||
-                    project.supervisor?.user?.username ||
-                    project.supervisor?.user?.email ||
-                    project.supervisor_id ||
-                    '—'}
-
-                </div>
+                <span>
+                  Page {page} of {Math.ceil(total / limit)}
+                </span>
 
 
-                <div>
-
-                  {project.start_date
-                    ? project.start_date.slice(0, 10)
-                    : '—'}
-
-                </div>
-
-
-                <div>
-
-                  {project.end_date
-                    ? project.end_date.slice(0, 10)
-                    : '—'}
-
-                </div>
-
-
-                <div className="project-row-actions">
-
-
-                  <button
-                    className="table-action edit"
-                    onClick={() =>
-                      handleEdit(project)
-                    }
-                  >
-                    Edit
-                  </button>
-
-
-                  <button
-                    className="table-action delete"
-                    onClick={() =>
-                      handleDelete(
-                        project.id
-                      )
-                    }
-                  >
-                    Delete
-                  </button>
-
-                </div>
+                <Button
+                  onClick={handleNextPage}
+                  disabled={
+                    page >= Math.ceil(total / limit)
+                  }
+                >
+                  Next
+                </Button>
 
               </div>
 
-            ))}
+            )}
 
-          </div>
+          </>
 
         )}
 

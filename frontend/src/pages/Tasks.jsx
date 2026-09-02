@@ -57,8 +57,11 @@ function Tasks() {
   const [selectedTask, setSelectedTask] =
     useState(null)
 
-  const [fileUrl, setFileUrl] =
+  const [submissionContent, setSubmissionContent] =
     useState('')
+
+  const [submissionFile, setSubmissionFile] =
+    useState(null)
 
 
   // ======================================================
@@ -105,7 +108,6 @@ function Tasks() {
   const [taskProjectId, setTaskProjectId] =
     useState('')
 
-  // One task = one intern
   const [taskInternId, setTaskInternId] =
     useState('')
 
@@ -128,6 +130,12 @@ function Tasks() {
 
   const [reassignmentRequests, setReassignmentRequests] =
     useState([])
+
+  const [reassignProjectInterns, setReassignProjectInterns] =
+    useState([])
+
+  const [loadingReassignInterns, setLoadingReassignInterns] =
+    useState(false)
 
 
   // ======================================================
@@ -297,6 +305,55 @@ function Tasks() {
 
 
   // ======================================================
+  // GET INTERNS FOR REASSIGN FORM
+  // ======================================================
+
+  const fetchReassignProjectInterns = async (projectId) => {
+
+    if (!projectId) {
+      setReassignProjectInterns([])
+      return
+    }
+
+    try {
+
+      setLoadingReassignInterns(true)
+
+      const data =
+        await api.get(
+          `/projects/${projectId}/interns`
+        )
+
+      const list =
+        Array.isArray(data)
+          ? data
+          : data?.interns ||
+            data?.projectInterns ||
+            data?.data ||
+            []
+
+      const interns =
+        list
+          .map(item => item?.intern || item)
+          .filter(intern => intern?.id)
+
+      setReassignProjectInterns(interns)
+
+    } catch (error) {
+
+      setReassignProjectInterns([])
+      setError(error.message)
+
+    } finally {
+
+      setLoadingReassignInterns(false)
+
+    }
+
+  }
+
+
+  // ======================================================
   // GET REASSIGNMENT REQUESTS
   // ======================================================
 
@@ -391,9 +448,7 @@ function Tasks() {
     if (
       user?.role !== 'SUPERVISOR'
     ) {
-
       return
-
     }
 
     if (!taskProjectId) {
@@ -450,7 +505,6 @@ function Tasks() {
 
       setTaskDetails(data)
 
-      // Reset feedback form
       setFeedbackComment('')
       setFeedbackRating(5)
 
@@ -472,7 +526,6 @@ function Tasks() {
   const handleCloseTaskDetails = () => {
 
     setShowTaskDetails(false)
-
     setTaskDetails(null)
 
     setFeedbackComment('')
@@ -514,7 +567,8 @@ function Tasks() {
 
     setSelectedTask(task)
 
-    setFileUrl('')
+    setSubmissionContent('')
+    setSubmissionFile(null)
 
     setShowSubmitForm(true)
 
@@ -531,10 +585,13 @@ function Tasks() {
 
     e.preventDefault()
 
-    if (!fileUrl.trim()) {
+    if (
+      !submissionContent.trim() &&
+      !submissionFile
+    ) {
 
       setError(
-        'Please enter the file URL'
+        'Please enter text or a link, or attach a file'
       )
 
       return
@@ -545,25 +602,104 @@ function Tasks() {
 
       setError('')
 
-      await api.post(
-        '/submission',
-        {
+      const formData =
+        new FormData()
 
-          task_id:
-            selectedTask.task_id ||
-            selectedTask.id,
+      const content =
+        submissionContent.trim()
 
-          file_url:
-            fileUrl
+      /*
+       * If the entered content looks like a URL,
+       * send it as link_url.
+       *
+       * Otherwise send it as text_content.
+       */
+
+      if (content) {
+
+        const isLink =
+          /^https?:\/\/\S+$/i.test(content)
+
+        if (isLink) {
+
+          formData.append(
+            'link_url',
+            content
+          )
+
+          formData.append(
+            'submission_type',
+            'LINK'
+          )
+
+        } else {
+
+          formData.append(
+            'text_content',
+            content
+          )
+
+          formData.append(
+            'submission_type',
+            'TEXT'
+          )
 
         }
+
+      }
+
+      if (submissionFile) {
+
+        formData.append(
+          'file',
+          submissionFile
+        )
+
+      }
+
+      /*
+       * If there is a file together with text/link,
+       * the backend still accepts the combination.
+       */
+
+      if (
+        submissionFile &&
+        content
+      ) {
+
+        formData.set(
+          'submission_type',
+          'MIXED'
+        )
+
+      } else if (submissionFile) {
+
+        formData.set(
+          'submission_type',
+          'FILE'
+        )
+
+      }
+
+      formData.append(
+        'task_id',
+        String(
+          selectedTask.task_id ||
+          selectedTask.id
+        )
+      )
+
+      await api.post(
+        '/submission',
+        formData
       )
 
       setShowSubmitForm(false)
 
       setSelectedTask(null)
 
-      setFileUrl('')
+      setSubmissionContent('')
+      setSubmissionFile(null)
 
       await fetchTasks()
 
@@ -586,7 +722,8 @@ function Tasks() {
 
     setSelectedTask(null)
 
-    setFileUrl('')
+    setSubmissionContent('')
+    setSubmissionFile(null)
 
     setError('')
 
@@ -632,14 +769,12 @@ function Tasks() {
     try {
 
       setSendingFeedback(true)
-
       setError('')
 
       const taskId =
         taskDetails.task_id ||
         taskDetails.id
 
-      // Get the intern assigned to this task
       const assignedTaskIntern =
         taskDetails.taskInterns?.[0]
 
@@ -679,11 +814,9 @@ function Tasks() {
         }
       )
 
-      // Clear form
       setFeedbackComment('')
       setFeedbackRating(5)
 
-      // Reload task details
       const refreshedTask =
         await api.get(
           `/tasks/${taskId}`
@@ -764,6 +897,32 @@ function Tasks() {
 
     }
 
+    const projectStartDate =
+      selectedProject?.start_date?.slice(0, 10)
+
+    const projectEndDate =
+      selectedProject?.end_date?.slice(0, 10)
+
+    if (
+      projectStartDate &&
+      taskDeadline < projectStartDate
+    ) {
+      setError(
+        'Task deadline cannot be before the project start date'
+      )
+      return
+    }
+
+    if (
+      projectEndDate &&
+      taskDeadline > projectEndDate
+    ) {
+      setError(
+        'Task deadline cannot be after the project end date'
+      )
+      return
+    }
+
     try {
 
       setError('')
@@ -813,7 +972,6 @@ function Tasks() {
       setTaskTitle('')
       setTaskDescription('')
       setTaskDeadline('')
-      setTaskProjectId('')
       setTaskInternId('')
       setTaskDocumentation(null)
       setProjectInterns([])
@@ -872,7 +1030,7 @@ function Tasks() {
   // OPEN REASSIGNMENT FORM
   // ======================================================
 
-  const handleOpenReassign = (task) => {
+  const handleOpenReassign = async (task) => {
 
     setReassignTask(task)
 
@@ -881,6 +1039,12 @@ function Tasks() {
     setShowReassignForm(true)
 
     setError('')
+
+    const projectId =
+      task.project_id ||
+      task.project?.id
+
+    await fetchReassignProjectInterns(projectId)
 
   }
 
@@ -1986,54 +2150,18 @@ function Tasks() {
                 </label>
 
 
-                <select
+                <Input
+                  type="text"
+
                   value={
-                    taskProjectId
+                    selectedProject?.title ||
+                    selectedProject?.name ||
+                    'Current Project'
                   }
 
-                  onChange={(e) => {
+                  disabled
 
-                    const projectId =
-                      e.target.value
-
-                    setTaskProjectId(
-                      projectId
-                    )
-
-                    setTaskInternId('')
-
-                    setProjectInterns([])
-
-                  }}
-
-                >
-
-                  <option value="">
-                    Select Project
-                  </option>
-
-
-                  {projects.map(
-                    project => (
-
-                      <option
-                        key={
-                          project.id
-                        }
-
-                        value={
-                          project.id
-                        }
-                      >
-
-                        {project.title}
-
-                      </option>
-
-                    )
-                  )}
-
-                </select>
+                />
 
               </div>
 
@@ -2186,6 +2314,18 @@ function Tasks() {
                     taskDeadline
                   }
 
+                  min={
+                    selectedProject?.start_date
+                      ? selectedProject.start_date.slice(0, 10)
+                      : undefined
+                  }
+
+                  max={
+                    selectedProject?.end_date
+                      ? selectedProject.end_date.slice(0, 10)
+                      : undefined
+                  }
+
                   onChange={(e) =>
                     setTaskDeadline(
                       e.target.value
@@ -2320,7 +2460,7 @@ function Tasks() {
 
 
       {/* ==================================================
-          SUBMISSION FORM
+          SUBMISSION FORM - INTERN
       ================================================== */}
 
       {user?.role === 'INTERN' &&
@@ -2346,6 +2486,11 @@ function Tasks() {
 
             </h2>
 
+
+            <p>
+              Add text, a link, or attach a file.
+            </p>
+
           </div>
 
 
@@ -2355,28 +2500,81 @@ function Tasks() {
             }
           >
 
-            <Input
-              type="text"
+            <div className="submission-input-row">
 
-              placeholder="File URL"
+              <div className="admin-form-field submission-content-field">
 
-              value={
-                fileUrl
-              }
+                <label>
+                  Submission
+                </label>
 
-              onChange={(e) =>
-                setFileUrl(
-                  e.target.value
-                )
-              }
+                <textarea
 
-            />
+                  placeholder="Write your submission or paste a link here..."
+
+                  value={
+                    submissionContent
+                  }
+
+                  onChange={(e) =>
+                    setSubmissionContent(
+                      e.target.value
+                    )
+                  }
+
+                />
+
+              </div>
+
+
+              <div className="submission-file-field">
+
+                <input
+                  type="file"
+
+                  id="submission-file"
+
+                  onChange={(e) =>
+                    setSubmissionFile(
+                      e.target.files[0] ||
+                      null
+                    )
+                  }
+
+                />
+
+                <label
+                  htmlFor="submission-file"
+
+                  className="submission-attach-button"
+                >
+
+                  📎 Attach File
+
+                </label>
+
+
+                {submissionFile && (
+
+                  <span className="submission-file-name">
+
+                    {submissionFile.name}
+
+                  </span>
+
+                )}
+
+              </div>
+
+            </div>
 
 
             <div className="admin-form-actions">
 
               <Button type="submit">
+
                 Submit Task
+
               </Button>
 
 
@@ -2387,7 +2585,9 @@ function Tasks() {
                   handleCancelSubmit
                 }
               >
+
                 Cancel
+
               </Button>
 
             </div>
@@ -2415,9 +2615,11 @@ function Tasks() {
               TASK REASSIGNMENT
             </p>
 
+
             <h2>
               Request Reassignment
             </h2>
+
 
             <p>
               Request this task to be reassigned
@@ -2473,20 +2675,21 @@ function Tasks() {
                 </option>
 
 
-                {reassignTask.project?.interns
-                  ?.filter(
-                    projectIntern =>
-                      Number(
-                        projectIntern.intern_id
-                      ) !== Number(user.id)
-                  )
-                  .map(
-                    projectIntern => {
+                {loadingReassignInterns ? (
 
-                      const intern =
-                        projectIntern.intern
+                  <option disabled>
+                    Loading interns...
+                  </option>
 
-                      return (
+                ) : (
+
+                  reassignProjectInterns
+                    .filter(
+                      intern =>
+                        Number(intern.id) !== Number(user.id)
+                    )
+                    .map(
+                      intern => (
 
                         <option
                           key={
@@ -2505,9 +2708,9 @@ function Tasks() {
                         </option>
 
                       )
+                    )
 
-                    }
-                  )}
+                )}
 
               </select>
 
@@ -2814,54 +3017,134 @@ function Tasks() {
               )}
 
 
-              {/* SUBMISSIONS */}
+              {/* ==================================================
+                  SUBMISSION TYPE ONLY
+              ================================================== */}
 
               {taskDetails.submissions?.length > 0 && (
+  <div className="task-detail-section">
+    <span>
+      SUBMISSION
+    </span>
+ <div className="task-submission-list">
 
-                <div className="task-detail-section">
+      {taskDetails.submissions.map(
+        submission => (
 
-                  <span>
-                    SUBMISSIONS
-                  </span>
+          <div
+            key={submission.id}
+            className="task-submission-item"
+          >
+
+            <div className="task-submission-meta">
+
+              <span className="task-submission-type">
+                {submission.submission_type}
+              </span>
+
+              <span
+                className={
+                  `task-submission-status status-${submission.status?.toLowerCase()}`
+                }
+              >
+                {submission.status}
+              </span>
+
+            </div>
 
 
-                  <div>
+            {/* TEXT SUBMISSION */}
 
-                    {taskDetails.submissions.map(
-                      submission => (
+            {submission.text_content && (
 
-                        <a
-                          key={
-                            submission.id
-                          }
+              <p>
+                {submission.text_content}
+              </p>
 
-                         
-            href={
-              submission.file_url?.startsWith('http')
-                ? submission.file_url
-                : `http://localhost:3000${submission.file_url}`
-            }
-            
+            )}
 
-                          target="_blank"
 
-                          rel="noreferrer"
+            {/* LINK SUBMISSION */}
 
-                          className="task-submission-link"
-                        >
+            {submission.link_url && (
 
-                          View Submission
+              <a
+                href={submission.link_url}
+                target="_blank"
+                rel="noreferrer"
+                className="task-submission-link"
+              >
+                🔗 {submission.link_url}
+              </a>
 
-                        </a>
+            )}
 
-                      )
-                    )}
 
-                  </div>
+            {/* FILE SUBMISSION */}
 
-                </div>
+            {submission.file_url && (
+  <button
+    type="button"
+    className="task-submission-link"
+    onClick={async () => {
+      try {
+        const token = localStorage.getItem("token");
 
-              )}
+        const response = await fetch(
+          `http://localhost:3000/submission/file/${submission.id}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error("Failed to open submitted file");
+        }
+
+        const blob = await response.blob();
+
+        const fileUrl = window.URL.createObjectURL(blob);
+
+        window.open(fileUrl, "_blank");
+
+        setTimeout(() => {
+          window.URL.revokeObjectURL(fileUrl);
+        }, 10000);
+
+      } catch (error) {
+        console.error("OPEN SUBMITTED FILE ERROR:", error);
+        alert("Unable to open the submitted file");
+      }
+    }}
+  >
+    📎 View Submitted File
+  </button>
+)}
+
+
+            {/* SUBMISSION DATE */}
+
+            <small className="task-submission-date">
+
+              {submission.submission_date
+                ? new Date(
+                    submission.submission_date
+                  ).toLocaleString()
+                : ''}
+
+            </small>
+
+          </div>
+
+        )
+      )}
+
+    </div>
+   
+  </div>
+)}
 
 
               {/* ==================================================

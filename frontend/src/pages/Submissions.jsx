@@ -45,6 +45,78 @@ function Submissions() {
 
 
   // ==========================================
+  // OPEN SUBMISSION FILE WITH TOKEN
+  // ==========================================
+
+  const openSubmissionFile = async (submission) => {
+
+    try {
+
+      const token = localStorage.getItem('token')
+
+      if (!token) {
+        alert('Please log in again.')
+        return
+      }
+
+      const response = await fetch(
+        `${API_URL}/submission/file/${submission.id}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      )
+
+
+      if (!response.ok) {
+
+        const data = await response.json().catch(() => null)
+
+        throw new Error(
+          data?.message ||
+          'Failed to open submitted file'
+        )
+
+      }
+
+
+      const blob = await response.blob()
+
+      const fileUrl = window.URL.createObjectURL(blob)
+
+      window.open(
+        fileUrl,
+        '_blank',
+        'noopener,noreferrer'
+      )
+
+
+      setTimeout(() => {
+
+        window.URL.revokeObjectURL(fileUrl)
+
+      }, 10000)
+
+
+    } catch (error) {
+
+      console.error(
+        'OPEN SUBMITTED FILE ERROR:',
+        error
+      )
+
+      alert(
+        error.message ||
+        'Unable to open submitted file'
+      )
+
+    }
+
+  }
+
+
+  // ==========================================
   // GET SUBMISSIONS
   // ==========================================
 
@@ -86,11 +158,6 @@ function Submissions() {
       // ==========================================
 
       if (user?.role === 'SUPERVISOR') {
-
-        /*
-          GET /tasks already returns the submissions
-          belonging to the supervisor's tasks.
-        */
 
         const data = await api.get('/tasks')
 
@@ -424,6 +491,52 @@ function Submissions() {
                   </div>
 
 
+                  {/* TEXT */}
+
+                  {submission.text_content && (
+
+                    <div className="submission-content">
+
+                      <span>
+                        SUBMITTED TEXT
+                      </span>
+
+                      <p>
+                        {submission.text_content}
+                      </p>
+
+                    </div>
+
+                  )}
+
+
+                  {/* LINK */}
+
+                  {submission.link_url && (
+
+                    <div className="submission-file-row">
+
+                      <span>
+                        Submitted Link
+                      </span>
+
+                      <a
+                        href={submission.link_url}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+
+                        Open Submission →
+
+                      </a>
+
+                    </div>
+
+                  )}
+
+
+                  {/* FILE */}
+
                   {submission.file_url && (
 
                     <div className="submission-file-row">
@@ -432,17 +545,16 @@ function Submissions() {
                         Submitted File
                       </span>
 
-                      <a
-                        href={getFileUrl(
-                          submission.file_url
-                        )}
-                        target="_blank"
-                        rel="noreferrer"
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openSubmissionFile(submission)
+                        }
                       >
 
                         View Submission →
 
-                      </a>
+                      </button>
 
                     </div>
 
@@ -723,56 +835,114 @@ function Submissions() {
 
                       </div>
 
+
+                      <div>
+
+                        <span>
+                          TYPE
+                        </span>
+
+                        <strong>
+
+                          {submission.submission_type ||
+                            '—'}
+
+                        </strong>
+
+                      </div>
+
                     </div>
 
 
-                    {/* FILE */}
+                    {/* ======================================
+                        WHAT DID THE INTERN SUBMIT?
+                    ====================================== */}
 
-                    {submission.file_url && (
+                    <div className="supervisor-submission-content">
 
-                      <div className="supervisor-submission-footer">
+                      <span>
+                        SUBMISSION
+                      </span>
 
-                        <div>
 
-                          <span>
-                            ATTACHED FILE
-                          </span>
+                      {/* TEXT */}
+
+                      {submission.text_content && (
+
+                        <div className="submission-content">
+
+                          <strong>
+                            TEXT
+                          </strong>
 
                           <p>
-                            Submission file
+                            {submission.text_content}
                           </p>
 
                         </div>
 
+                      )}
 
-                        <Button
-                          onClick={() => {
 
-                            const fileUrl =
-                              getFileUrl(
-                                submission.file_url
-                              )
+                      {/* LINK */}
 
-                            if (fileUrl) {
+                      {submission.link_url && (
 
-                              window.open(
-                                fileUrl,
-                                '_blank',
-                                'noopener,noreferrer'
-                              )
+                        <div className="submission-file-row">
 
+                          <span>
+                            🔗 Submitted Link
+                          </span>
+
+                          <a
+                            href={submission.link_url}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+
+                            Open Submitted Link →
+
+                          </a>
+
+                        </div>
+
+                      )}
+
+
+                      {/* FILE */}
+
+                      {submission.file_url && (
+
+                        <div className="submission-file-row">
+
+                          <span>
+                            📎 Submitted File
+                          </span>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openSubmissionFile(submission)
                             }
+                          >
 
-                          }}
-                        >
+                            View Submitted File →
 
-                          Review Submission
+                          </button>
 
-                        </Button>
+                        </div>
 
-                      </div>
+                      )}
 
-                    )}
+                    </div>
+
+
+                    {/* ======================================
+                        REVIEW BUTTON
+                        ONLY PENDING
+                    ====================================== */}
+
+                   
 
                   </Card>
 

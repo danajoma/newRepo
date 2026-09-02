@@ -44,7 +44,7 @@ model Supervisors {
 }
 
 model Interns {
-  id               Int    @id
+  id               Int @id
   admin_id         Int?
   university       String
   major            String
@@ -113,7 +113,7 @@ model TaskIntern {
   reassignment_status String?
   requested_intern_id Int?
 
-  task   Tasks   @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  task   Tasks  @relation(fields: [task_id], references: [id], onDelete: Cascade)
   intern Interns @relation(fields: [intern_id], references: [id], onDelete: Cascade)
 
   @@unique([task_id, intern_id])
@@ -141,7 +141,12 @@ model Submission {
 
   submission_date DateTime
   status          String
-  file_url        String
+
+  submission_type String @default("FILE")
+
+  text_content String?
+  link_url     String?
+  file_url     String?
 
   intern Interns @relation(fields: [intern_id], references: [id], onDelete: Cascade)
   task   Tasks   @relation(fields: [task_id], references: [id], onDelete: Cascade)

@@ -23,17 +23,56 @@
    SIDEBAR
    ===================================================== */
 
+.sidebar {
+  flex: 0 0 250px;
+  width: 250px;
+  box-sizing: border-box;
+
+  background: #ffffff;
+  border-right: 1px solid #e8eaee;
+
+  padding: 28px 18px 20px;
+
+  display: flex;
+  flex-direction: column;
+
+  height: calc(100vh - 64px);
+  min-height: calc(100vh - 64px);
+
+  position: sticky;
+  top: 64px;
+
+  align-self: flex-start;
+
+  overflow-y: auto;
+}
+
+
 .admin-sidebar {
   flex: 0 0 250px;
   width: 250px;
   box-sizing: border-box;
+
   background: #ffffff;
   border-right: 1px solid #e8eaee;
+
   padding: 28px 18px 20px;
+
   display: flex;
   flex-direction: column;
+
+  height: calc(100vh - 64px);
   min-height: calc(100vh - 64px);
+
+  position: sticky;
+  top: 64px;
+
+  align-self: flex-start;
+
+  overflow-y: auto;
 }
+
+
 
 /* =====================================================
    SIDEBAR LOGO
@@ -4489,3 +4528,209 @@
     gap: 24px;
   }
 }
+
+.required-star {
+  color: red;
+  font-size: 15px;
+  font-weight: 800;
+  margin-left: 4px;
+}
+
+/* ======================================================
+   REASSIGNMENT REQUESTS — NOTIFICATION STYLE
+   Paste this into your main stylesheet (or import it).
+   Adjust the CSS variables at the top to match your
+   app's existing color palette if needed.
+====================================================== */
+
+:root {
+  --reassign-accent: #f59e0b;      /* amber - the "alert" color */
+  --reassign-accent-light: #fffbeb;
+  --reassign-accent-border: #fde68a;
+  --reassign-text: #92400e;
+  --reassign-card-bg: #ffffff;
+  --reassign-shadow: 0 4px 14px rgba(245, 158, 11, 0.12);
+}
+
+/* ---------- Outer container ---------- */
+
+.reassignment-requests {
+  position: relative;
+  background: var(--reassign-accent-light);
+  border: 1px solid var(--reassign-accent-border);
+  border-left: 4px solid var(--reassign-accent);
+  border-radius: 14px;
+  padding: 20px 22px;
+  margin-bottom: 24px;
+  box-shadow: var(--reassign-shadow);
+  animation: reassign-pop-in 0.35s ease;
+}
+
+@keyframes reassign-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ---------- Header ---------- */
+
+.reassignment-requests .task-form-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.reassignment-requests .section-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--reassign-text);
+  background: #fef3c7;
+  padding: 3px 10px;
+  border-radius: 999px;
+  margin-bottom: 8px;
+}
+
+.reassignment-requests .section-eyebrow::before {
+  content: "🔔";
+  font-size: 12px;
+}
+
+.reassignment-requests h2 {
+  font-size: 18px;
+  font-weight: 700;
+  color: #1f2937;
+  margin: 0 0 4px 0;
+}
+
+.reassignment-requests .task-form-header > p:last-child {
+  font-size: 13.5px;
+  color: #6b7280;
+  margin: 0;
+}
+
+/* ---------- Request cards ---------- */
+
+.reassignment-request-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reassignment-request-card {
+  background: var(--reassign-card-bg);
+  border: 1px solid #f3e8d0;
+  border-radius: 12px;
+  padding: 16px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.reassignment-request-card:hover {
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06);
+  transform: translateY(-1px);
+}
+
+.reassignment-request-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 140px;
+}
+
+.reassignment-request-info span {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #9ca3af;
+  text-transform: uppercase;
+}
+
+.reassignment-request-info strong {
+  font-size: 14px;
+  color: #1f2937;
+  font-weight: 600;
+}
+
+/* Arrow between current -> requested intern (optional visual cue) */
+
+.reassignment-request-info:nth-of-type(3)::before {
+  content: "→";
+  color: var(--reassign-accent);
+  font-weight: 700;
+  margin-right: 6px;
+}
+
+/* ---------- Actions ---------- */
+
+.reassignment-request-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.reassignment-request-actions button {
+  border: none;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.reassignment-request-actions button:active {
+  transform: scale(0.97);
+}
+
+/* Approve = first button, Reject = second button */
+
+.reassignment-request-actions button:first-child {
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.reassignment-request-actions button:first-child:hover {
+  background: #15803d;
+}
+
+.reassignment-request-actions button:last-child {
+  background: #ffffff;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+}
+
+.reassignment-request-actions button:last-child:hover {
+  background: #fef2f2;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 640px) {
+  .reassignment-request-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .reassignment-request-actions {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .reassignment-request-actions button {
+    flex: 1;
+  }
+}
+

@@ -183,9 +183,7 @@ function Sidebar() {
             end
             className={getLinkClass}
           >
-            <span className="sidebar-link-icon">
-              ◉
-            </span>
+           
 
             <span>
               Dashboard
@@ -197,9 +195,7 @@ function Sidebar() {
             to="/dashboard/projects"
             className={getLinkClass}
           >
-            <span className="sidebar-link-icon">
-              □
-            </span>
+            
 
             <span>
               My Projects
@@ -211,9 +207,7 @@ function Sidebar() {
             to="/dashboard/tasks"
             className={getLinkClass}
           >
-            <span className="sidebar-link-icon">
-              ✓
-            </span>
+            
 
             <span>
               My Tasks
@@ -225,9 +219,7 @@ function Sidebar() {
             to="/dashboard/submissions"
             className={getLinkClass}
           >
-            <span className="sidebar-link-icon">
-              ↗
-            </span>
+            
 
             <span>
               Submissions
@@ -251,9 +243,7 @@ function Sidebar() {
             end
             className={getLinkClass}
           >
-            <span className="sidebar-link-icon">
-              ◉
-            </span>
+           
 
             <span>
               Dashboard
@@ -265,10 +255,7 @@ function Sidebar() {
             to="/dashboard/tasks"
             className={getLinkClass}
           >
-            <span className="sidebar-link-icon">
-              ✓
-            </span>
-
+            
             <span>
               My Tasks
             </span>
@@ -279,9 +266,7 @@ function Sidebar() {
             to="/dashboard/submissions"
             className={getLinkClass}
           >
-            <span className="sidebar-link-icon">
-              ↗
-            </span>
+            
 
             <span>
               My Submissions

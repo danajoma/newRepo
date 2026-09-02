@@ -14,10 +14,12 @@
   "author": "",
   "type": "commonjs",
   "main": "tasks.js",
-  "scripts": {
-    "test": "cross-env NODE_ENV=test jest --setupFilesAfterEnv ./tests/setup.js",
-    "seed": "node prisma/seed.js"
-  },
+ "scripts": {
+  "start": "node server.js",
+  "test": "cross-env NODE_ENV=test jest --setupFilesAfterEnv ./tests/setup.js",
+  "seed": "node prisma/seed.js",
+  "postinstall": "prisma generate"
+},
   "dependencies": {
     "@prisma/adapter-pg": "^7.9.0",
     "@prisma/client": "^7.9.0",

@@ -1,4 +1,7 @@
 const express = require("express");
+const multer = require("multer");
+const path = require("path");
+const fs = require("fs");
 
 const router = express.Router();
 
@@ -18,6 +21,48 @@ const prisma = new PrismaClient({
 
 
 // ======================================================
+// MULTER - SUBMISSION FILE UPLOAD
+// ======================================================
+
+const uploadDirectory = path.join(
+    __dirname,
+    "..",
+    "uploads",
+    "submissions"
+);
+
+if (!fs.existsSync(uploadDirectory)) {
+    fs.mkdirSync(uploadDirectory, {
+        recursive: true
+    });
+}
+
+const storage = multer.diskStorage({
+
+    destination: (req, file, cb) => {
+        cb(null, uploadDirectory);
+    },
+
+    filename: (req, file, cb) => {
+
+        const extension =
+            path.extname(file.originalname);
+
+        const fileName =
+            `submission-${Date.now()}-${Math.round(Math.random() * 1E9)}${extension}`;
+
+        cb(null, fileName);
+
+    }
+
+});
+
+const upload = multer({
+    storage
+});
+
+
+// ======================================================
 // CREATE SUBMISSION - INTERN
 // ======================================================
 
@@ -25,22 +70,26 @@ router.post(
     "/",
     authMiddleware,
     allowRoles("INTERN"),
+    upload.single("file"),
     async (req, res) => {
 
         try {
 
-            const taskId = Number(req.body.task_id);
-            const fileUrl = req.body.file_url;
+            const taskId =
+                Number(req.body.task_id);
 
 
             // ------------------------------------------
-            // VALIDATE INPUT
+            // VALIDATE TASK ID
             // ------------------------------------------
 
-            if (!taskId || !fileUrl) {
+            if (
+                !taskId ||
+                Number.isNaN(taskId)
+            ) {
 
                 return res.status(400).json({
-                    message: "task_id and file_url are required"
+                    message: "task_id is required"
                 });
 
             }
@@ -50,20 +99,22 @@ router.post(
             // CHECK TASK ASSIGNMENT
             // ------------------------------------------
 
-            const taskIntern = await prisma.taskIntern.findFirst({
+            const taskIntern =
+                await prisma.taskIntern.findFirst({
 
-                where: {
-                    task_id: taskId,
-                    intern_id: req.user.id
-                }
+                    where: {
+                        task_id: taskId,
+                        intern_id: req.user.id
+                    }
 
-            });
+                });
 
 
             if (!taskIntern) {
 
                 return res.status(404).json({
-                    message: "Task not found or not assigned to you"
+                    message:
+                        "Task not found or not assigned to you"
                 });
 
             }
@@ -87,26 +138,167 @@ router.post(
 
 
             // ------------------------------------------
-            // CREATE SUBMISSION
+            // GET SUBMISSION CONTENT
             // ------------------------------------------
 
-            const submission = await prisma.submission.create({
+            let textContent = null;
+            let linkUrl = null;
+            let fileUrl = null;
 
-                data: {
 
-                    intern_id: req.user.id,
+            // ------------------------------------------
+            // TEXT
+            // ------------------------------------------
 
-                    task_id: taskId,
+            if (
+                req.body.text_content !== undefined &&
+                req.body.text_content !== null
+            ) {
 
-                    submission_date: new Date(),
+                textContent =
+                    String(
+                        req.body.text_content
+                    ).trim();
 
-                    status: "PENDING",
+                if (textContent === "") {
+                    textContent = null;
+                }
 
-                    file_url: fileUrl
+            }
+
+
+            // ------------------------------------------
+            // LINK
+            // ------------------------------------------
+
+            if (
+                req.body.link_url !== undefined &&
+                req.body.link_url !== null
+            ) {
+
+                linkUrl =
+                    String(
+                        req.body.link_url
+                    ).trim();
+
+                if (linkUrl === "") {
+                    linkUrl = null;
+                }
+
+            }
+
+
+            // ------------------------------------------
+            // FILE
+            // ------------------------------------------
+
+            if (req.file) {
+
+                fileUrl =
+                    `/uploads/submissions/${req.file.filename}`;
+
+            }
+
+
+            // ------------------------------------------
+            // CHECK THAT SOMETHING WAS SUBMITTED
+            // ------------------------------------------
+
+            if (
+                !textContent &&
+                !linkUrl &&
+                !fileUrl
+            ) {
+
+                return res.status(400).json({
+                    message:
+                        "Submission must contain text, a link, or a file"
+                });
+
+            }
+
+
+            // ------------------------------------------
+            // DETERMINE SUBMISSION TYPE
+            // ------------------------------------------
+
+            let submissionType =
+                req.body.submission_type
+                    ? String(
+                        req.body.submission_type
+                    )
+                        .trim()
+                        .toUpperCase()
+                    : "";
+
+
+            if (!submissionType) {
+
+                const contentTypes = [];
+
+                if (textContent) {
+                    contentTypes.push("TEXT");
+                }
+
+                if (linkUrl) {
+                    contentTypes.push("LINK");
+                }
+
+                if (fileUrl) {
+                    contentTypes.push("FILE");
+                }
+
+
+                if (contentTypes.length === 1) {
+
+                    submissionType =
+                        contentTypes[0];
+
+                } else {
+
+                    submissionType = "OTHER";
 
                 }
 
-            });
+            }
+
+
+            // ------------------------------------------
+            // CREATE SUBMISSION
+            // ------------------------------------------
+
+            const submission =
+                await prisma.submission.create({
+
+                    data: {
+
+                        intern_id:
+                            req.user.id,
+
+                        task_id:
+                            taskId,
+
+                        submission_date:
+                            new Date(),
+
+                        status:
+                            "PENDING",
+
+                        submission_type:
+                            submissionType,
+
+                        text_content:
+                            textContent,
+
+                        link_url:
+                            linkUrl,
+
+                        file_url:
+                            fileUrl
+
+                    }
+
+                });
 
 
             // ------------------------------------------
@@ -130,18 +322,53 @@ router.post(
             // RESPONSE
             // ------------------------------------------
 
-            res.status(201).json({
+            return res.status(201).json({
 
-                message: "Submission created successfully",
+                message:
+                    "Submission created successfully",
 
-                submission
+                submission: {
+
+                    id:
+                        submission.id,
+
+                    task_id:
+                        submission.task_id,
+
+                    intern_id:
+                        submission.intern_id,
+
+                    submission_date:
+                        submission.submission_date,
+
+                    status:
+                        submission.status,
+
+                    submission_type:
+                        submission.submission_type,
+
+                    text_content:
+                        submission.text_content,
+
+                    link_url:
+                        submission.link_url,
+
+                    file_url:
+                        submission.file_url
+
+                }
 
             });
 
 
         } catch (error) {
 
-            res.status(500).json({
+            console.error(
+                "CREATE SUBMISSION ERROR:",
+                error
+            );
+
+            return res.status(500).json({
                 error: error.message
             });
 
@@ -153,6 +380,7 @@ router.post(
 
 // ======================================================
 // GET MY SUBMISSIONS - INTERN
+// IMPORTANT: MUST COME BEFORE /:id
 // ======================================================
 
 router.get(
@@ -163,29 +391,35 @@ router.get(
 
         try {
 
-            const submissions = await prisma.submission.findMany({
+            const submissions =
+                await prisma.submission.findMany({
 
-                where: {
-                    intern_id: req.user.id
-                },
+                    where: {
+                        intern_id: req.user.id
+                    },
 
-                include: {
-                    task: true
-                },
+                    include: {
+                        task: true
+                    },
 
-                orderBy: {
-                    submission_date: "desc"
-                }
+                    orderBy: {
+                        submission_date: "desc"
+                    }
 
-            });
+                });
 
 
-            res.json(submissions);
+            return res.json(submissions);
 
 
         } catch (error) {
 
-            res.status(500).json({
+            console.error(
+                "GET MY SUBMISSIONS ERROR:",
+                error
+            );
+
+            return res.status(500).json({
                 error: error.message
             });
 
@@ -197,6 +431,7 @@ router.get(
 
 // ======================================================
 // GET SUBMISSIONS FOR TASK - SUPERVISOR
+// IMPORTANT: MUST COME BEFORE /:id
 // ======================================================
 
 router.get(
@@ -207,24 +442,42 @@ router.get(
 
         try {
 
-            const taskId = Number(req.params.taskId);
+            const taskId =
+                Number(req.params.taskId);
+
+
+            // ------------------------------------------
+            // VALIDATE TASK ID
+            // ------------------------------------------
+
+            if (
+                !taskId ||
+                Number.isNaN(taskId)
+            ) {
+
+                return res.status(400).json({
+                    message: "Invalid task id"
+                });
+
+            }
 
 
             // ------------------------------------------
             // GET TASK
             // ------------------------------------------
 
-            const task = await prisma.tasks.findUnique({
+            const task =
+                await prisma.tasks.findUnique({
 
-                where: {
-                    id: taskId
-                },
+                    where: {
+                        id: taskId
+                    },
 
-                include: {
-                    project: true
-                }
+                    include: {
+                        project: true
+                    }
 
-            });
+                });
 
 
             if (!task) {
@@ -241,11 +494,13 @@ router.get(
             // ------------------------------------------
 
             if (
-                task.project.supervisor_id !== req.user.id
+                task.project.supervisor_id !==
+                req.user.id
             ) {
 
                 return res.status(403).json({
-                    message: "You cannot view these submissions"
+                    message:
+                        "You cannot view these submissions"
                 });
 
             }
@@ -281,13 +536,357 @@ router.get(
                 });
 
 
-            res.json(submissions);
+            return res.json(submissions);
 
 
         } catch (error) {
 
-            res.status(500).json({
+            console.error(
+                "GET TASK SUBMISSIONS ERROR:",
+                error
+            );
+
+            return res.status(500).json({
                 error: error.message
+            });
+
+        }
+
+    }
+);
+
+
+// ======================================================
+// OPEN SUBMISSION FILE
+// IMPORTANT: MUST COME BEFORE /:id
+// ======================================================
+
+router.get(
+    "/file/:id",
+    authMiddleware,
+    async (req, res) => {
+
+        try {
+
+            const submissionId =
+                Number(req.params.id);
+
+
+            // ------------------------------------------
+            // VALIDATE SUBMISSION ID
+            // ------------------------------------------
+
+            if (
+                !submissionId ||
+                Number.isNaN(submissionId)
+            ) {
+
+                return res.status(400).json({
+                    message:
+                        "Invalid submission id"
+                });
+
+            }
+
+
+            // ------------------------------------------
+            // GET SUBMISSION
+            // ------------------------------------------
+
+            const submission =
+                await prisma.submission.findUnique({
+
+                    where: {
+                        id: submissionId
+                    },
+
+                    include: {
+
+                        task: {
+
+                            include: {
+                                project: true
+                            }
+
+                        }
+
+                    }
+
+                });
+
+
+            if (!submission) {
+
+                return res.status(404).json({
+                    message:
+                        "Submission not found"
+                });
+
+            }
+
+
+            // ------------------------------------------
+            // CHECK FILE
+            // ------------------------------------------
+
+            if (!submission.file_url) {
+
+                return res.status(404).json({
+                    message:
+                        "This submission does not contain a file"
+                });
+
+            }
+
+
+            // ------------------------------------------
+            // CHECK PERMISSION
+            // ------------------------------------------
+
+            const isIntern =
+                req.user.role === "INTERN" &&
+                Number(submission.intern_id) ===
+                    Number(req.user.id);
+
+            const isSupervisor =
+                req.user.role === "SUPERVISOR" &&
+                Number(
+                    submission.task?.project?.supervisor_id
+                ) ===
+                    Number(req.user.id);
+
+            const isAdmin =
+                req.user.role === "ADMIN";
+
+
+            if (
+                !isIntern &&
+                !isSupervisor &&
+                !isAdmin
+            ) {
+
+                return res.status(403).json({
+                    message:
+                        "You cannot access this file"
+                });
+
+            }
+
+
+            // ------------------------------------------
+            // GET FILE PATH
+            // ------------------------------------------
+
+            const fileName =
+                path.basename(
+                    submission.file_url
+                );
+
+            const filePath =
+                path.join(
+                    uploadDirectory,
+                    fileName
+                );
+
+
+            // ------------------------------------------
+            // CHECK FILE EXISTS
+            // ------------------------------------------
+
+            if (!fs.existsSync(filePath)) {
+
+                return res.status(404).json({
+                    message:
+                        "Submission file not found"
+                });
+
+            }
+
+
+            // ------------------------------------------
+            // SEND FILE
+            // ------------------------------------------
+
+            return res.sendFile(filePath);
+
+
+        } catch (error) {
+
+            console.error(
+                "OPEN SUBMISSION FILE ERROR:",
+                error
+            );
+
+            return res.status(500).json({
+                error: error.message
+            });
+
+        }
+
+    }
+);
+
+
+// ======================================================
+// GET SUBMISSION BY ID
+// IMPORTANT: KEEP THIS AFTER /my, /task/:taskId, /file/:id
+// ======================================================
+
+router.get(
+    "/:id",
+    authMiddleware,
+    async (req, res) => {
+
+        try {
+
+            const submissionId =
+                Number(req.params.id);
+
+
+            // ------------------------------------------
+            // VALIDATE SUBMISSION ID
+            // ------------------------------------------
+
+            if (
+                !submissionId ||
+                Number.isNaN(submissionId)
+            ) {
+
+                return res.status(400).json({
+                    message:
+                        "Invalid submission id"
+                });
+
+            }
+
+
+            // ------------------------------------------
+            // GET SUBMISSION
+            // ------------------------------------------
+
+            const submission =
+                await prisma.submission.findUnique({
+
+                    where: {
+                        id: submissionId
+                    },
+
+                    include: {
+
+                        task: {
+
+                            include: {
+                                project: true
+                            }
+
+                        },
+
+                        intern: {
+
+                            include: {
+                                user: true
+                            }
+
+                        }
+
+                    }
+
+                });
+
+
+            if (!submission) {
+
+                return res.status(404).json({
+                    message:
+                        "Submission not found"
+                });
+
+            }
+
+
+            // ------------------------------------------
+            // CHECK PERMISSION
+            // ------------------------------------------
+
+            const isIntern =
+                req.user.role === "INTERN" &&
+                Number(submission.intern_id) ===
+                    Number(req.user.id);
+
+            const isSupervisor =
+                req.user.role === "SUPERVISOR" &&
+                Number(
+                    submission.task?.project?.supervisor_id
+                ) ===
+                    Number(req.user.id);
+
+            const isAdmin =
+                req.user.role === "ADMIN";
+
+
+            if (
+                !isIntern &&
+                !isSupervisor &&
+                !isAdmin
+            ) {
+
+                return res.status(403).json({
+                    message:
+                        "You cannot view this submission"
+                });
+
+            }
+
+
+            // ------------------------------------------
+            // RETURN SUBMISSION DETAILS
+            // ------------------------------------------
+
+            return res.json({
+
+                id:
+                    submission.id,
+
+                task_id:
+                    submission.task_id,
+
+                intern_id:
+                    submission.intern_id,
+
+                submission_date:
+                    submission.submission_date,
+
+                status:
+                    submission.status,
+
+                submission_type:
+                    submission.submission_type,
+
+                text_content:
+                    submission.text_content,
+
+                link_url:
+                    submission.link_url,
+
+                file_url:
+                    submission.file_url,
+
+                intern:
+                    submission.intern
+
+            });
+
+
+        } catch (error) {
+
+            console.error(
+                "GET SUBMISSION BY ID ERROR:",
+                error
+            );
+
+            return res.status(500).json({
+                error:
+                    error.message
             });
 
         }
@@ -308,9 +907,29 @@ router.patch(
 
         try {
 
-            const submissionId = Number(req.params.id);
+            const submissionId =
+                Number(req.params.id);
 
-            const { decision } = req.body;
+            const {
+                decision
+            } = req.body;
+
+
+            // ------------------------------------------
+            // VALIDATE SUBMISSION ID
+            // ------------------------------------------
+
+            if (
+                !submissionId ||
+                Number.isNaN(submissionId)
+            ) {
+
+                return res.status(400).json({
+                    message:
+                        "Invalid submission id"
+                });
+
+            }
 
 
             // ------------------------------------------
@@ -359,7 +978,8 @@ router.patch(
             if (!submission) {
 
                 return res.status(404).json({
-                    message: "Submission not found"
+                    message:
+                        "Submission not found"
                 });
 
             }
@@ -386,7 +1006,9 @@ router.patch(
             // ONLY PENDING CAN BE REVIEWED
             // ------------------------------------------
 
-            if (submission.status !== "PENDING") {
+            if (
+                submission.status !== "PENDING"
+            ) {
 
                 return res.status(400).json({
                     message:
@@ -428,9 +1050,11 @@ router.patch(
 
                     where: {
 
-                        task_id: submission.task_id,
+                        task_id:
+                            submission.task_id,
 
-                        intern_id: submission.intern_id
+                        intern_id:
+                            submission.intern_id
 
                     }
 
@@ -450,9 +1074,7 @@ router.patch(
                     },
 
                     data: {
-
                         status: decision
-
                     }
 
                 });
@@ -464,22 +1086,29 @@ router.patch(
             // RESPONSE
             // ------------------------------------------
 
-            res.json({
+            return res.json({
 
                 message:
                     decision === "COMPLETED"
                         ? "Submission approved and task completed"
                         : "Submission rejected and task returned to intern",
 
-                submission: updatedSubmission
+                submission:
+                    updatedSubmission
 
             });
 
 
         } catch (error) {
 
-            res.status(500).json({
-                error: error.message
+            console.error(
+                "REVIEW SUBMISSION ERROR:",
+                error
+            );
+
+            return res.status(500).json({
+                error:
+                    error.message
             });
 
         }
