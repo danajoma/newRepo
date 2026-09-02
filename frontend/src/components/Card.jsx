@@ -1,6 +1,9 @@
-function Card({ children }) {
+function Card({ children, className = '', onClick }) {
   return (
-    <div>
+    <div
+      className={`card ${className}`}
+      onClick={onClick}
+    >
       {children}
     </div>
   )

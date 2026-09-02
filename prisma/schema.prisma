@@ -26,7 +26,7 @@ model Admins {
   user Users @relation(fields: [id], references: [id], onDelete: Cascade)
 
   supervisors Supervisors[]
-  interns     Interns[]
+  interns     Interns[]     @relation("AdminInterns")
   projects    Projects[]
 }
 
@@ -44,7 +44,7 @@ model Supervisors {
 }
 
 model Interns {
-  id               Int    @id
+  id               Int @id
   admin_id         Int?
   university       String
   major            String
@@ -52,10 +52,12 @@ model Interns {
 
   user Users @relation(fields: [id], references: [id], onDelete: Cascade)
 
-  admin Admins? @relation(fields: [admin_id], references: [id], onDelete: SetNull)
+  admin Admins? @relation("AdminInterns", fields: [admin_id], references: [id], onDelete: SetNull)
 
+  projects    ProjectIntern[]
   submissions Submission[]
   feedbacks   Feedbacks[]
+  taskInterns TaskIntern[]
 }
 
 model Projects {
@@ -66,26 +68,55 @@ model Projects {
   description         String
   start_date          DateTime
   end_date            DateTime
+  documentation       String?
 
   admin Admins @relation(fields: [created_by_admin_id], references: [id], onDelete: Cascade)
 
   supervisor Supervisors? @relation(fields: [supervisor_id], references: [id], onDelete: SetNull)
 
-  tasks Tasks[]
+  interns ProjectIntern[]
+  tasks   Tasks[]
+}
+
+model ProjectIntern {
+  id         Int @id @default(autoincrement())
+  project_id Int
+  intern_id  Int
+
+  project Projects @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  intern  Interns  @relation(fields: [intern_id], references: [id], onDelete: Cascade)
+
+  @@unique([project_id, intern_id])
 }
 
 model Tasks {
-  id          Int      @id @default(autoincrement())
-  project_id  Int
-  title       String
-  description String
-  status      String
-  deadline    DateTime
+  id            Int      @id @default(autoincrement())
+  project_id    Int
+  title         String
+  description   String
+  deadline      DateTime
+  documentation String?
 
   project Projects @relation(fields: [project_id], references: [id], onDelete: Cascade)
 
+  taskInterns TaskIntern[]
   submissions Submission[]
   feedbacks   Feedbacks[]
+}
+
+model TaskIntern {
+  id        Int    @id @default(autoincrement())
+  task_id   Int
+  intern_id Int
+  status    String @default("NEW")
+
+  reassignment_status String?
+  requested_intern_id Int?
+
+  task   Tasks  @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  intern Interns @relation(fields: [intern_id], references: [id], onDelete: Cascade)
+
+  @@unique([task_id, intern_id])
 }
 
 model Feedbacks {
@@ -97,10 +128,8 @@ model Feedbacks {
   rating        Int
   date          DateTime
 
-  task Tasks @relation(fields: [task_id], references: [id], onDelete: Cascade)
-
-  intern Interns @relation(fields: [intern_id], references: [id], onDelete: Cascade)
-
+  task       Tasks       @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  intern     Interns     @relation(fields: [intern_id], references: [id], onDelete: Cascade)
   supervisor Supervisors @relation(fields: [supervisor_id], references: [id], onDelete: Cascade)
 }
 
@@ -108,15 +137,17 @@ model Submission {
   id Int @id @default(autoincrement())
 
   intern_id Int
-  task_id Int
+  task_id   Int
 
   submission_date DateTime
+  status          String
 
-  status String
+  submission_type String @default("FILE")
 
-  file_url String
+  text_content String?
+  link_url     String?
+  file_url     String?
 
   intern Interns @relation(fields: [intern_id], references: [id], onDelete: Cascade)
-
-  task Tasks @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  task   Tasks   @relation(fields: [task_id], references: [id], onDelete: Cascade)
 }

@@ -209,17 +209,40 @@ async function main() {
 
 
     // ===========================================
+    // PROJECT INTERN
+    // ===========================================
+
+    await prisma.projectIntern.upsert({
+
+        where: {
+            project_id_intern_id: {
+                project_id: project.id,
+                intern_id: intern.id
+            }
+        },
+
+        update: {},
+
+        create: {
+
+            project_id: project.id,
+
+            intern_id: intern.id
+
+        }
+
+    });
+
+
+    // ===========================================
     // TASK
     // ===========================================
 
     let task = await prisma.tasks.findFirst({
 
         where: {
-
             project_id: project.id,
-
             title: "Task 1"
-
         }
 
     });
@@ -237,8 +260,6 @@ async function main() {
 
                 description: "Task used for automated testing",
 
-                status: "Pending",
-
                 deadline: new Date("2026-12-31")
 
             }
@@ -246,6 +267,36 @@ async function main() {
         });
 
     }
+
+
+    // ===========================================
+    // TASK INTERN
+    // ===========================================
+
+    await prisma.taskIntern.upsert({
+
+        where: {
+            task_id_intern_id: {
+                task_id: task.id,
+                intern_id: intern.id
+            }
+        },
+
+        update: {
+            status: "NEW"
+        },
+
+        create: {
+
+            task_id: task.id,
+
+            intern_id: intern.id,
+
+            status: "NEW"
+
+        }
+
+    });
 
 
     // ===========================================
@@ -277,7 +328,7 @@ async function main() {
 
                 submission_date: new Date(),
 
-                status: "Pending",
+                status: "PENDING",
 
                 file_url: "test-file.pdf"
 

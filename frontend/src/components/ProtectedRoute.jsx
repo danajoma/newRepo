@@ -1,14 +1,20 @@
-import { Navigate } from 'react-router-dom'
+import { Navigate, Outlet } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 
-function ProtectedRoute({ children }) {
-  const token = localStorage.getItem('token')
+function ProtectedRoute() {
+  const { user, loading } = useAuth()
 
-  if (!token) {
-    return <Navigate to="/" />
+  // لسه بنجيب بيانات المستخدم
+  if (loading) {
+    return <div>Loading...</div>
   }
 
-  return children
+  // مش مسجل دخول
+  if (!user) {
+    return <Navigate to="/" replace />
+  }
+
+  return <Outlet />
 }
 
 export default ProtectedRoute
-

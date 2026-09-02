@@ -6,14 +6,11 @@ const { PrismaClient } = require("../generated/prisma");
 const { PrismaPg } = require("@prisma/adapter-pg");
 
 const authMiddleware = require("../middleware/auth.middleware");
-
 const allowRoles = require("../middleware/role.middleware");
-
 
 const adapter = new PrismaPg({
     connectionString: process.env.DATABASE_URL
 });
-
 
 const prisma = new PrismaClient({
     adapter
@@ -24,194 +21,313 @@ const prisma = new PrismaClient({
 // GET ALL ADMINS
 // =========================
 
-router.get("/", authMiddleware,
-allowRoles("ADMIN"), async (req, res) => {
+router.get(
+    "/",
+    authMiddleware,
+    allowRoles("ADMIN"),
+    async (req, res) => {
 
-    try {
+        try {
 
-        const admins = await prisma.admins.findMany({
-            include:{
-                user:true,
-                projects:true,
-                supervisors:true,
-                interns:true
-            }
-        });
+            const admins = await prisma.admins.findMany({
 
-        res.json(admins);
+                include: {
+                    user: true,
+                    projects: true,
+                    supervisors: true,
+                    interns: true
+                }
+
+            });
 
 
-    } catch(error) {
+            res.json(admins);
 
-        res.status(500).json({
-            error:error.message
-        });
+
+        } catch (error) {
+
+            res.status(500).json({
+                error: error.message
+            });
+
+        }
 
     }
+);
 
-});
 
 
 // =========================
 // GET ADMIN BY ID
 // =========================
 
-router.get("/:id",authMiddleware,
-allowRoles("ADMIN"),  async (req,res)=>{
+router.get(
+    "/:id",
+    authMiddleware,
+    allowRoles("ADMIN"),
+    async (req, res) => {
 
-    try {
+        try {
 
-        const admin = await prisma.admins.findUnique({
+            const adminId = Number(req.params.id);
 
-            where:{
-                id:Number(req.params.id)
-            },
 
-            include:{
-                user:true,
-                projects:true,
-                supervisors:true,
-                interns:true
+            const admin = await prisma.admins.findUnique({
+
+                where: {
+                    id: adminId
+                },
+
+                include: {
+                    user: true,
+                    projects: true,
+                    supervisors: true,
+                    interns: true
+                }
+
+            });
+
+
+            if (!admin) {
+
+                return res.status(404).json({
+                    message: "Admin not found"
+                });
+
             }
 
-        });
+
+            res.json(admin);
 
 
-        if(!admin){
+        } catch (error) {
 
-            return res.status(404).json({
-                error:"Admin not found"
+            res.status(500).json({
+                error: error.message
             });
 
         }
 
-
-        res.json(admin);
-
-
-    }catch(error){
-
-        res.status(500).json({
-            error:error.message
-        });
-
     }
+);
 
-});
 
 
 // =========================
 // CREATE ADMIN
 // =========================
 
-router.post("/", authMiddleware,
-allowRoles("ADMIN"), async(req,res)=>{
+router.post(
+    "/",
+    authMiddleware,
+    allowRoles("ADMIN"),
+    async (req, res) => {
 
-    try {
+        try {
+
+            const adminId = Number(req.body.id);
+            const experienceYears = Number(
+                req.body.experience_years
+            );
 
 
-        const admin = await prisma.admins.create({
+            if (!adminId || Number.isNaN(experienceYears)) {
 
-            data:{
-
-                id:req.body.id,
-
-                experience_years:req.body.experience_years
+                return res.status(400).json({
+                    message: "Invalid admin data"
+                });
 
             }
 
-        });
+
+            // Check if admin already exists
+
+            const existingAdmin = await prisma.admins.findUnique({
+
+                where: {
+                    id: adminId
+                }
+
+            });
 
 
-        res.json(admin);
+            if (existingAdmin) {
+
+                return res.status(400).json({
+                    message: "Admin already exists"
+                });
+
+            }
 
 
-    }catch(error){
+            const admin = await prisma.admins.create({
 
-        res.status(500).json({
-            error:error.message
-        });
+                data: {
+
+                    id: adminId,
+
+                    experience_years: experienceYears
+
+                }
+
+            });
+
+
+            res.status(201).json(admin);
+
+
+        } catch (error) {
+
+            res.status(500).json({
+                error: error.message
+            });
+
+        }
 
     }
+);
 
-});
 
 
 // =========================
 // UPDATE ADMIN
 // =========================
 
-router.put("/:id",authMiddleware,
-allowRoles("ADMIN"),  async(req,res)=>{
+router.put(
+    "/:id",
+    authMiddleware,
+    allowRoles("ADMIN"),
+    async (req, res) => {
 
-    try {
+        try {
+
+            const adminId = Number(req.params.id);
 
 
-        const admin = await prisma.admins.update({
+            const existingAdmin = await prisma.admins.findUnique({
 
-            where:{
-                id:Number(req.params.id)
-            },
+                where: {
+                    id: adminId
+                }
 
-            data:{
+            });
 
-                experience_years:req.body.experience_years
+
+            if (!existingAdmin) {
+
+                return res.status(404).json({
+                    message: "Admin not found"
+                });
 
             }
 
-        });
+
+            const data = {};
 
 
-        res.json(admin);
+            if (req.body.experience_years !== undefined) {
+
+                data.experience_years = Number(
+                    req.body.experience_years
+                );
+
+            }
 
 
-    }catch(error){
+            const updatedAdmin = await prisma.admins.update({
 
-        res.status(500).json({
-            error:error.message
-        });
+                where: {
+                    id: adminId
+                },
+
+                data: data
+
+            });
+
+
+            res.json({
+
+                message: "Admin updated successfully",
+
+                admin: updatedAdmin
+
+            });
+
+
+        } catch (error) {
+
+            res.status(500).json({
+                error: error.message
+            });
+
+        }
 
     }
+);
 
-});
 
 
 // =========================
 // DELETE ADMIN
 // =========================
 
-router.delete("/:id", authMiddleware,
-allowRoles("ADMIN"), async(req,res)=>{
+router.delete(
+    "/:id",
+    authMiddleware,
+    allowRoles("ADMIN"),
+    async (req, res) => {
 
-    try {
+        try {
+
+            const adminId = Number(req.params.id);
 
 
-        const admin = await prisma.admins.delete({
+            const existingAdmin = await prisma.admins.findUnique({
 
-            where:{
-                id:Number(req.params.id)
+                where: {
+                    id: adminId
+                }
+
+            });
+
+
+            if (!existingAdmin) {
+
+                return res.status(404).json({
+                    message: "Admin not found"
+                });
+
             }
 
-        });
+
+            const deletedAdmin = await prisma.admins.delete({
+
+                where: {
+                    id: adminId
+                }
+
+            });
 
 
-        res.json({
+            res.json({
 
-            message:"Admin deleted successfully",
-            admin
+                message: "Admin deleted successfully",
 
-        });
+                admin: deletedAdmin
+
+            });
 
 
-    }catch(error){
+        } catch (error) {
 
-        res.status(500).json({
-            error:error.message
-        });
+            res.status(500).json({
+                error: error.message
+            });
+
+        }
 
     }
-
-});
+);
 
 
 
